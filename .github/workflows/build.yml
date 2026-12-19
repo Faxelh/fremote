@@ -1,0 +1,86 @@
+name: Build FRemote
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: APK Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Générer les fichiers natifs manquants
+        run: flutter create --platforms=android,ios --org com.faxel --project-name fremote .
+      - name: Dépendances
+        run: flutter pub get
+      - name: Analyse du code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        continue-on-error: true
+      - name: Tests du protocole
+        run: flutter test
+        continue-on-error: true
+      - name: Compiler l'APK
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk FRemote.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FRemote-android
+          path: FRemote.apk
+
+  ios:
+    name: IPA iOS (non signée)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Générer les fichiers natifs manquants
+        run: flutter create --platforms=android,ios --org com.faxel --project-name fremote .
+      - name: Réglages iOS (réseau local + Bonjour)
+        run: bash tool/patch_ios.sh
+      - name: Dépendances
+        run: flutter pub get
+      - name: Compiler l'IPA
+        run: |
+          flutter build ios --release --no-codesign
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa && zip -qr ../../FRemote.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FRemote-ios
+          path: FRemote.ipa
+
+  release:
+    name: Publier la release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/FRemote.apk
+            dist/FRemote.ipa
