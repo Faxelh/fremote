@@ -121,6 +121,7 @@ jobs:
           plutil -replace CFBundleDisplayName -string "FRemote" "$PLIST"
           plutil -replace NSPhotoLibraryUsageDescription -string "FRemote lit tes photos et vidéos pour les afficher sur la TV." "$PLIST"
           plutil -replace NSAppleMusicUsageDescription -string "FRemote lit ta musique pour la diffuser sur la TV." "$PLIST"
+          plutil -replace NSMicrophoneUsageDescription -string "FRemote utilise le micro pour parler à l'Assistant Google de la TV." "$PLIST"
           plutil -replace LSApplicationQueriesSchemes -json '["sidestore","altstore"]' "$PLIST"
           plutil -lint "$PLIST"
 
