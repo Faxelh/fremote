@@ -1,6 +1,6 @@
 # Compile Fremote (APK Android + IPA iPhone) et publie chaque version dans
 # « Releases » : l'app la détecte et propose la mise à jour toute seule.
-# Version automatique : Année.Mois.N (N = numéro de la mise à jour dans le mois).
+# La version affichée vient de pubspec.yaml (ex. 1.7.0) et suit NOUVEAUTES.md.
 name: Build Fremote
 
 on:
@@ -25,13 +25,15 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Calculer la version
+      - name: Lire la version
         shell: bash
         run: |
-          ANNEE=$(date -u +%y); MOIS=$(date -u +%m)
-          N=$(git rev-list --count --since="$(date -u +%Y-%m-01T00:00:00Z)" HEAD)
-          [ "$N" -ge 1 ] 2>/dev/null || N=1
-          echo "APP_VERSION=$ANNEE.$MOIS.$N" >> "$GITHUB_ENV"
+          # La version affichée est celle de pubspec.yaml (ex. 1.7.0), pour
+          # qu'elle corresponde à NOUVEAUTES.md. Le numéro de build, lui,
+          # augmente toujours : c'est lui qui déclenche la mise à jour.
+          VERSION=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml | head -1 | tr -d '[:space:]')
+          [ -n "$VERSION" ] || VERSION=1.0.0
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "APP_BUILD=$(( $(date -u +%s) / 60 ))" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
@@ -106,13 +108,15 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Calculer la version
+      - name: Lire la version
         shell: bash
         run: |
-          ANNEE=$(date -u +%y); MOIS=$(date -u +%m)
-          N=$(git rev-list --count --since="$(date -u +%Y-%m-01T00:00:00Z)" HEAD)
-          [ "$N" -ge 1 ] 2>/dev/null || N=1
-          echo "APP_VERSION=$ANNEE.$MOIS.$N" >> "$GITHUB_ENV"
+          # La version affichée est celle de pubspec.yaml (ex. 1.7.0), pour
+          # qu'elle corresponde à NOUVEAUTES.md. Le numéro de build, lui,
+          # augmente toujours : c'est lui qui déclenche la mise à jour.
+          VERSION=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml | head -1 | tr -d '[:space:]')
+          [ -n "$VERSION" ] || VERSION=1.0.0
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "APP_BUILD=$(( $(date -u +%s) / 60 ))" >> "$GITHUB_ENV"
 
       - uses: subosito/flutter-action@v2
