@@ -1,3 +1,8 @@
+Fremote 1.8.0
+- « Envoyer à la TV » complété : historique daté, favoris, grille de sites fréquents modifiable, aide
+- Chaque envoi garde un titre lisible (service + recherche) et son heure
+- Raccourci vers les appareils depuis l'écran d'envoi
+
 Fremote 1.7.1
 - Nouveau : « Envoyer à la TV » — colle un lien (YouTube, Netflix, Prime, Disney+, Twitch…) ou tape une recherche, la TV ouvre la bonne app
 - Le texte du téléphone peut être écrit directement dans le champ de la TV
