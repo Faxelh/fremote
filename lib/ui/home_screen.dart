@@ -1,0 +1,175 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../services/app_state.dart';
+import 'apps_tab.dart';
+import 'devices_screen.dart';
+import 'keyboard_sheet.dart';
+import 'pairing_dialog.dart';
+import 'remote_tab.dart';
+import 'touchpad_tab.dart';
+import 'widgets.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final app = AppState.instance;
+  int _tab = 0;
+  bool _keyboardOpen = false;
+  StreamSubscription<void>? _kbSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _kbSub = app.keyboardRequests.stream.listen((_) => _openKeyboard());
+    if (app.status == ConnStatus.noTv) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openDevices());
+    }
+  }
+
+  @override
+  void dispose() {
+    _kbSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _openKeyboard() async {
+    if (_keyboardOpen || !mounted) return;
+    _keyboardOpen = true;
+    await showKeyboardSheet(context);
+    _keyboardOpen = false;
+  }
+
+  void _openDevices() {
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const DevicesScreen()));
+  }
+
+  Future<void> _pairActive() async {
+    final tv = app.active;
+    if (tv == null) {
+      _openDevices();
+      return;
+    }
+    await showPairingDialog(context, tv);
+  }
+
+  String _appLabel(String pkg) {
+    const known = {
+      'com.google.android.youtube.tv': 'YouTube',
+      'com.netflix.ninja': 'Netflix',
+      'com.amazon.amazonvideo.livingroom': 'Prime Video',
+      'com.disney.disneyplus': 'Disney+',
+      'com.spotify.tv.android': 'Spotify',
+      'com.google.android.apps.tv.launcherx': 'Accueil',
+    };
+    return known[pkg] ?? pkg;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: app,
+      builder: (context, _) {
+        final tv = app.active;
+        final conn = app.connection;
+        final scheme = Theme.of(context).colorScheme;
+        Color dot;
+        switch (app.status) {
+          case ConnStatus.connected:
+            dot = Colors.greenAccent;
+          case ConnStatus.connecting:
+            dot = Colors.amber;
+          default:
+            dot = Colors.redAccent;
+        }
+        return Scaffold(
+          appBar: AppBar(
+            titleSpacing: 8,
+            title: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _openDevices,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(tv?.name ?? 'FRemote',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                          if (conn != null && conn.currentApp.isNotEmpty)
+                            Text(_appLabel(conn.currentApp),
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.expand_more),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              if (conn != null && conn.volumeMax > 0)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Row(
+                    children: [
+                      Icon(conn.muted ? Icons.volume_off : Icons.volume_up, size: 18),
+                      const SizedBox(width: 4),
+                      Text('${conn.volume}'),
+                    ],
+                  ),
+                ),
+              IconButton(
+                tooltip: 'Clavier',
+                icon: const Icon(Icons.keyboard_outlined),
+                onPressed: _openKeyboard,
+              ),
+            ],
+          ),
+          body: Column(
+            children: [
+              StatusBanner(onPair: _pairActive, onAddTv: _openDevices),
+              Expanded(
+                child: IndexedStack(
+                  index: _tab,
+                  children: [
+                    RemoteTab(onKeyboard: _openKeyboard),
+                    const TouchpadTab(),
+                    const AppsTab(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.settings_remote_outlined), label: 'Télécommande'),
+              NavigationDestination(icon: Icon(Icons.touch_app_outlined), label: 'Pavé tactile'),
+              NavigationDestination(icon: Icon(Icons.apps), label: 'Apps'),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

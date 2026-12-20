@@ -1,0 +1,223 @@
+import 'package:flutter/material.dart';
+
+import '../services/app_state.dart';
+import '../services/discovery.dart';
+import '../services/models.dart';
+import 'pairing_dialog.dart';
+
+class DevicesScreen extends StatefulWidget {
+  const DevicesScreen({super.key});
+
+  @override
+  State<DevicesScreen> createState() => _DevicesScreenState();
+}
+
+class _DevicesScreenState extends State<DevicesScreen> {
+  final app = AppState.instance;
+  final discovery = TvDiscovery();
+
+  @override
+  void initState() {
+    super.initState();
+    discovery.start();
+  }
+
+  @override
+  void dispose() {
+    discovery.stop();
+    super.dispose();
+  }
+
+  Future<void> _pair(TvDevice tv) async {
+    final ok = await showPairingDialog(context, tv);
+    if (ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${tv.name} est appairée ✅')),
+      );
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _addManual() async {
+    final name = TextEditingController(text: 'Google TV');
+    final ip = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Ajouter par adresse IP'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom')),
+            const SizedBox(height: 8),
+            TextField(
+              controller: ip,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Adresse IP (ex. 192.168.1.25)',
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Sur la TV : Paramètres › Réseau et Internet › ton Wi‑Fi › Adresse IP.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continuer')),
+        ],
+      ),
+    );
+    final host = ip.text.trim();
+    if (ok != true || host.isEmpty) return;
+    final tv = app.addOrUpdateTv(
+      name: name.text.trim().isEmpty ? 'Google TV' : name.text.trim(),
+      host: host,
+    );
+    await _pair(tv);
+  }
+
+  Future<void> _rename(TvDevice tv) async {
+    final c = TextEditingController(text: tv.name);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Renommer'),
+        content: TextField(controller: c, autofocus: true),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('OK')),
+        ],
+      ),
+    );
+    if (ok == true && c.text.trim().isNotEmpty) {
+      app.addOrUpdateTv(name: c.text.trim(), host: tv.host, port: tv.port);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Mes TV'),
+        actions: [
+          IconButton(
+            tooltip: 'Relancer la recherche',
+            icon: const Icon(Icons.refresh),
+            onPressed: discovery.start,
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addManual,
+        icon: const Icon(Icons.add),
+        label: const Text('Adresse IP'),
+      ),
+      body: ListenableBuilder(
+        listenable: app,
+        builder: (context, _) => ListView(
+          padding: const EdgeInsets.only(bottom: 96),
+          children: [
+            if (app.tvs.isNotEmpty) const _Header('Enregistrées'),
+            for (final tv in app.tvs)
+              ListTile(
+                leading: Icon(
+                  Icons.tv,
+                  color: tv.id == app.activeId
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
+                ),
+                title: Text(tv.name),
+                subtitle: Text('${tv.host}${tv.paired ? '' : ' · non appairée'}'),
+                onTap: () async {
+                  if (!tv.paired) {
+                    await _pair(tv);
+                  } else {
+                    await app.selectTv(tv);
+                    if (context.mounted) Navigator.pop(context);
+                  }
+                },
+                trailing: PopupMenuButton<String>(
+                  onSelected: (v) {
+                    if (v == 'pair') _pair(tv);
+                    if (v == 'rename') _rename(tv);
+                    if (v == 'delete') app.removeTv(tv);
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'pair', child: Text('Refaire l\'appairage')),
+                    PopupMenuItem(value: 'rename', child: Text('Renommer')),
+                    PopupMenuItem(value: 'delete', child: Text('Supprimer')),
+                  ],
+                ),
+              ),
+            const _Header('Sur ce Wi‑Fi'),
+            ValueListenableBuilder<String?>(
+              valueListenable: discovery.error,
+              builder: (_, err, __) => err == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: Text(err),
+                    ),
+            ),
+            ValueListenableBuilder<List<DiscoveredTv>>(
+              valueListenable: discovery.found,
+              builder: (_, list, __) {
+                final fresh = list
+                    .where((d) => !app.tvs.any((t) => t.host == d.host && t.paired))
+                    .toList();
+                if (fresh.isEmpty) {
+                  return const ListTile(
+                    leading: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    title: Text('Recherche des Google TV…'),
+                    subtitle: Text('Le téléphone et la TV doivent être sur le même Wi‑Fi.'),
+                  );
+                }
+                return Column(
+                  children: [
+                    for (final d in fresh)
+                      ListTile(
+                        leading: const Icon(Icons.cast),
+                        title: Text(d.name),
+                        subtitle: Text(d.host),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () async {
+                          final tv = app.addOrUpdateTv(name: d.name, host: d.host, port: d.port);
+                          await _pair(tv);
+                        },
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+        child: Text(
+          text.toUpperCase(),
+          style: TextStyle(
+            fontSize: 12,
+            letterSpacing: 1.2,
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      );
+}

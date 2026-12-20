@@ -1,1 +1,64 @@
-# fremote
+# FRemote
+
+Télécommande **Google TV / Android TV** pour **iPhone et Android**, écrite en Flutter par Faxel Kwadio.
+
+FRemote utilise le même protocole que l'app officielle Google TV (*Android TV Remote v2*) : rien à installer sur la TV, pas de mode développeur ni d'ADB.
+
+## Fonctions
+
+- 🔍 **Recherche automatique** des TV sur le Wi‑Fi (ou ajout par adresse IP)
+- 🔐 **Appairage sécurisé** : la TV affiche un code à 6 caractères, à taper une seule fois
+- 🎮 **Télécommande complète** : croix directionnelle, OK, retour, accueil, Assistant, power, source, réglages, volume, muet, chaînes, lecture, pavé numérique
+- ⌨️ **Clavier** : le texte tapé sur le téléphone arrive directement dans le champ de recherche de la TV (YouTube, Netflix…), avec historique
+- 👆 **Pavé tactile** : glisser pour naviguer, toucher pour valider, appui long pour maintenir OK
+- 📺 **Lanceur d'apps** : YouTube, Netflix, Prime Video, Disney+, Spotify… et tes propres liens
+- 📡 **Plusieurs TV** enregistrées, avec bascule rapide
+- 🔊 Volume et app en cours affichés en haut de l'écran
+- ⚡ **Raccourcis** (appui long sur l'icône) sur iPhone et Android
+- 🧩 **Widget d'écran d'accueil Android** (power, volume, muet, lecture, clavier)
+
+## Structure
+
+```
+lib/
+  protocol/   proto.dart, der.dart, identity.dart, pairing.dart, remote.dart, keycodes.dart
+  services/   app_state.dart, discovery.dart, models.dart
+  ui/         home_screen, remote_tab, touchpad_tab, apps_tab, keyboard_sheet,
+              devices_screen, pairing_dialog, widgets
+android/      manifeste, MainActivity (raccourcis) et widget d'accueil
+tool/         patch_ios.sh (autorisations réseau local pour iOS)
+.github/workflows/build.yml
+```
+
+Les dossiers `android/` et `ios/` sont complétés automatiquement par `flutter create` pendant la compilation sur GitHub Actions.
+
+## Compiler avec GitHub Actions (sans Mac)
+
+Le workflow `.github/workflows/build.yml` compile tout sur GitHub :
+
+- **APK Android** sur Ubuntu, **IPA iOS** (non signée) sur macOS
+- à chaque push sur `main`, ou à la main via **Actions › Build FRemote › Run workflow**
+- les fichiers sont dans **Artifacts** en bas de la page du build (FRemote-android, FRemote-ios)
+
+**Release** : pousse un tag pour publier l'APK et l'IPA dans *Releases* (plus simple à télécharger depuis le téléphone) :
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+## Installer
+
+- **Android** : ouvre l'APK sur le téléphone (autorise les sources inconnues).
+- **iPhone** : installe `FRemote.ipa` avec **Sideloadly** en le laissant **signer l'app avec ton identifiant Apple** (n'active pas *No‑resign* : l'IPA n'est pas signée). Au premier lancement, accepte l'accès au **réseau local**.
+
+## Première utilisation
+
+1. Le téléphone et la TV doivent être sur le **même Wi‑Fi**.
+2. Ouvre FRemote → ta TV apparaît dans « Sur ce Wi‑Fi » (sinon : bouton **Adresse IP**).
+3. Tape le code affiché sur la TV → c'est appairé.
+
+## Notes
+
+- Les liens d'apps peuvent varier selon la TV ; tu peux ajouter les tiens (appui long pour retirer).
+- Le widget Android ouvre FRemote qui envoie aussitôt la commande. Le widget iPhone viendra dans une prochaine version (il demande une extension WidgetKit).

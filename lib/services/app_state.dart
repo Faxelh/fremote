@@ -1,0 +1,343 @@
+// État global de l'appli : TV enregistrées, connexion, apps, actions rapides.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:quick_actions/quick_actions.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../protocol/identity.dart';
+import '../protocol/keycodes.dart';
+import '../protocol/pairing.dart';
+import '../protocol/remote.dart';
+import 'models.dart';
+
+enum ConnStatus { noTv, idle, connecting, connected, needsPairing, unreachable }
+
+class AppState extends ChangeNotifier with WidgetsBindingObserver {
+  AppState._();
+  static final AppState instance = AppState._();
+
+  static const _channel = MethodChannel('fremote/actions');
+  static const pairingPort = 6467;
+
+  late SharedPreferences _prefs;
+  List<TvDevice> tvs = [];
+  String? activeId;
+  List<TvApp> apps = [];
+  ClientIdentity? _identity;
+  RemoteConnection? _conn;
+  Future<bool>? _connecting;
+
+  ConnStatus status = ConnStatus.noTv;
+  String? message;
+
+  /// Émis quand la TV demande le clavier ou via un raccourci.
+  final keyboardRequests = StreamController<void>.broadcast();
+
+  TvDevice? get active => tvs.where((t) => t.id == activeId).firstOrNull;
+  bool get connected => status == ConnStatus.connected && _conn != null;
+  RemoteConnection? get connection => _conn;
+
+  Future<void> init() async {
+    _prefs = await SharedPreferences.getInstance();
+    final tvJson = _prefs.getString('tvs');
+    if (tvJson != null) {
+      tvs = (jsonDecode(tvJson) as List)
+          .map((e) => TvDevice.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    }
+    activeId = _prefs.getString('activeTv');
+    if (active == null && tvs.isNotEmpty) activeId = tvs.first.id;
+    final appsJson = _prefs.getString('apps');
+    apps = appsJson == null
+        ? TvApp.defaults()
+        : (jsonDecode(appsJson) as List)
+            .map((e) => TvApp.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+    final idJson = _prefs.getString('identity');
+    if (idJson != null) {
+      _identity = ClientIdentity.fromJson(
+          Map<String, dynamic>.from(jsonDecode(idJson) as Map));
+    }
+    status = active == null ? ConnStatus.noTv : ConnStatus.idle;
+    WidgetsBinding.instance.addObserver(this);
+    _setupQuickActions();
+    _setupPlatformActions();
+    if (active?.paired == true) unawaited(connect());
+  }
+
+  // ---------- Persistance ----------
+
+  Future<void> _saveTvs() async {
+    await _prefs.setString('tvs', jsonEncode(tvs.map((t) => t.toJson()).toList()));
+    if (activeId != null) await _prefs.setString('activeTv', activeId!);
+  }
+
+  Future<void> _saveApps() =>
+      _prefs.setString('apps', jsonEncode(apps.map((a) => a.toJson()).toList()));
+
+  Future<ClientIdentity> identity() async {
+    final existing = _identity;
+    if (existing != null) return existing;
+    final created = await compute(generateIdentity, 'FRemote');
+    _identity = created;
+    await _prefs.setString('identity', jsonEncode(created.toJson()));
+    return created;
+  }
+
+  bool get hasIdentity => _identity != null;
+
+  // ---------- TV ----------
+
+  TvDevice addOrUpdateTv({required String name, required String host, int port = 6466}) {
+    final existing = tvs.where((t) => t.host == host).firstOrNull;
+    if (existing != null) {
+      existing.name = name;
+      existing.port = port;
+      _saveTvs();
+      notifyListeners();
+      return existing;
+    }
+    final tv = TvDevice(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      name: name,
+      host: host,
+      port: port,
+    );
+    tvs.add(tv);
+    _saveTvs();
+    notifyListeners();
+    return tv;
+  }
+
+  Future<void> removeTv(TvDevice tv) async {
+    tvs.remove(tv);
+    if (activeId == tv.id) {
+      _dropConnection();
+      activeId = tvs.firstOrNull?.id;
+      status = active == null ? ConnStatus.noTv : ConnStatus.idle;
+      if (activeId == null) await _prefs.remove('activeTv');
+    }
+    await _saveTvs();
+    notifyListeners();
+    if (active?.paired == true) unawaited(connect());
+  }
+
+  Future<void> selectTv(TvDevice tv) async {
+    if (activeId == tv.id && connected) return;
+    _dropConnection();
+    activeId = tv.id;
+    status = ConnStatus.idle;
+    await _saveTvs();
+    notifyListeners();
+    if (tv.paired) await connect();
+  }
+
+  // ---------- Appairage ----------
+
+  Future<PairingSession> beginPairing(TvDevice tv) async {
+    final id = await identity();
+    final session = PairingSession(host: tv.host, port: pairingPort, identity: id);
+    await session.start();
+    return session;
+  }
+
+  Future<void> finishPairing(TvDevice tv, PairingSession session, String code) async {
+    await session.submitCode(code);
+    tv.paired = true;
+    _dropConnection();
+    activeId = tv.id;
+    status = ConnStatus.idle;
+    await _saveTvs();
+    notifyListeners();
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    await connect();
+  }
+
+  // ---------- Connexion ----------
+
+  void _dropConnection() {
+    final c = _conn;
+    _conn = null;
+    c?.close();
+  }
+
+  Future<bool> connect() {
+    if (connected) return Future.value(true);
+    final pending = _connecting;
+    if (pending != null) return pending;
+    final tv = active;
+    if (tv == null) {
+      status = ConnStatus.noTv;
+      notifyListeners();
+      return Future.value(false);
+    }
+    final f = _doConnect(tv).whenComplete(() => _connecting = null);
+    _connecting = f;
+    return f;
+  }
+
+  Future<bool> _doConnect(TvDevice tv) async {
+    status = ConnStatus.connecting;
+    message = null;
+    notifyListeners();
+
+    // 1) La TV répond-elle sur le réseau ?
+    try {
+      final probe = await Socket.connect(tv.host, tv.port,
+          timeout: const Duration(seconds: 4));
+      probe.destroy();
+    } catch (_) {
+      status = ConnStatus.unreachable;
+      message = 'TV injoignable. Vérifie qu\'elle est allumée et sur le même Wi‑Fi.';
+      notifyListeners();
+      return false;
+    }
+
+    if (!tv.paired || _identity == null) {
+      status = ConnStatus.needsPairing;
+      message = 'Appairage nécessaire';
+      notifyListeners();
+      return false;
+    }
+
+    // 2) Session sécurisée avec notre certificat
+    final c = RemoteConnection(host: tv.host, port: tv.port, identity: _identity!);
+    c.onChanged = notifyListeners;
+    c.onImeRequest = () => keyboardRequests.add(null);
+    c.onClosed = (e) {
+      if (_conn != c) return;
+      _conn = null;
+      status = ConnStatus.idle;
+      message = 'Connexion perdue';
+      notifyListeners();
+    };
+    try {
+      await c.connect();
+    } catch (e) {
+      await c.close();
+      if (activeId != tv.id) return false;
+      status = ConnStatus.needsPairing;
+      message = 'La TV a refusé la connexion : refais l\'appairage.';
+      notifyListeners();
+      return false;
+    }
+    if (activeId != tv.id) {
+      await c.close();
+      return false;
+    }
+    _conn = c;
+    status = ConnStatus.connected;
+    message = null;
+    notifyListeners();
+    return true;
+  }
+
+  // ---------- Commandes ----------
+
+  Future<void> sendKey(int code, {int direction = KeyDirection.short}) async {
+    if (!await connect()) return;
+    _conn?.sendKey(code, direction: direction);
+  }
+
+  Future<void> sendText(String text) async {
+    if (!await connect()) return;
+    _conn?.sendText(text);
+  }
+
+  Future<void> launch(String link) async {
+    if (!await connect()) return;
+    _conn?.launch(link);
+  }
+
+  // ---------- Apps ----------
+
+  void addApp(TvApp app) {
+    apps.add(app);
+    _saveApps();
+    notifyListeners();
+  }
+
+  void removeApp(TvApp app) {
+    apps.remove(app);
+    _saveApps();
+    notifyListeners();
+  }
+
+  void resetApps() {
+    apps = TvApp.defaults();
+    _saveApps();
+    notifyListeners();
+  }
+
+  // ---------- Raccourcis (icône, widget Android) ----------
+
+  Future<void> runAction(String action) async {
+    switch (action) {
+      case 'power':
+        await sendKey(TvKey.power);
+      case 'vol_up':
+        await sendKey(TvKey.volumeUp);
+      case 'vol_down':
+        await sendKey(TvKey.volumeDown);
+      case 'mute':
+        await sendKey(TvKey.mute);
+      case 'play_pause':
+        await sendKey(TvKey.playPause);
+      case 'home':
+        await sendKey(TvKey.home);
+      case 'keyboard':
+        keyboardRequests.add(null);
+      default:
+        if (action.startsWith('app_')) {
+          final i = int.tryParse(action.substring(4));
+          if (i != null && i < apps.length) await launch(apps[i].link);
+        }
+    }
+  }
+
+  void _setupQuickActions() {
+    try {
+      const qa = QuickActions();
+      qa.initialize((type) => runAction(type));
+      qa.setShortcutItems(const [
+        ShortcutItem(type: 'power', localizedTitle: 'Allumer / éteindre'),
+        ShortcutItem(type: 'keyboard', localizedTitle: 'Clavier'),
+        ShortcutItem(type: 'play_pause', localizedTitle: 'Lecture / pause'),
+        ShortcutItem(type: 'mute', localizedTitle: 'Couper le son'),
+      ]);
+    } catch (_) {}
+  }
+
+  void _setupPlatformActions() {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'action' && call.arguments is String) {
+        await runAction(call.arguments as String);
+      }
+      return null;
+    });
+    // Action reçue au lancement (widget Android).
+    _channel.invokeMethod<String>('getInitialAction').then((a) {
+      if (a != null) runAction(a);
+    }).catchError((Object _) {});
+  }
+
+  // ---------- Cycle de vie ----------
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (active?.paired == true) connect();
+    } else if (state == AppLifecycleState.paused) {
+      _dropConnection();
+      if (active != null && status == ConnStatus.connected) {
+        status = ConnStatus.idle;
+        notifyListeners();
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.idea/
+*.iml
+ios/Pods/
+ios/Flutter/Generated.xcconfig
+android/local.properties
+android/.gradle/

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center"
+    android:padding="6dp"
+    android:background="@drawable/widget_bg">
+
+    <TextView android:id="@+id/w_power" style="@style/FRemoteWidgetButton"
+        android:text="⏻" android:textColor="#FF6B6B" />
+    <TextView android:id="@+id/w_vol_down" style="@style/FRemoteWidgetButton"
+        android:text="−" />
+    <TextView android:id="@+id/w_mute" style="@style/FRemoteWidgetButton"
+        android:text="🔇" />
+    <TextView android:id="@+id/w_vol_up" style="@style/FRemoteWidgetButton"
+        android:text="+" />
+    <TextView android:id="@+id/w_play" style="@style/FRemoteWidgetButton"
+        android:text="⏯" />
+    <TextView android:id="@+id/w_keyboard" style="@style/FRemoteWidgetButton"
+        android:text="⌨" />
+</LinearLayout>

@@ -1,0 +1,112 @@
+// Tests du protocole (lancés par GitHub Actions).
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fremote/protocol/der.dart';
+import 'package:fremote/protocol/identity.dart';
+import 'package:fremote/protocol/pairing.dart';
+import 'package:fremote/protocol/proto.dart';
+import 'package:pointycastle/export.dart';
+
+void main() {
+  test('protobuf : aller-retour', () {
+    final w = ProtoWriter()
+      ..int32(1, 622)
+      ..string(3, 'héllo')
+      ..message(10, ProtoWriter()..int32(1, 23)..int32(2, 3))
+      ..int32(4, -1);
+    final m = ProtoMessage.parse(w.toBytes());
+    expect(m.intOf(1), 622);
+    expect(m.strOf(3), 'héllo');
+    expect(m.msg(10)!.intOf(1), 23);
+    expect(m.msg(10)!.intOf(2), 3);
+    expect(m.intOf(4), -1);
+    expect(m.has(99), isFalse);
+  });
+
+  test('message vide = champ présent', () {
+    final m = ProtoMessage.parse((ProtoWriter()..message(31, ProtoWriter())).toBytes());
+    expect(m.has(31), isTrue);
+  });
+
+  test('FrameDecoder : messages coupés en morceaux', () {
+    final a = frame(Uint8List.fromList(List.filled(200, 7)));
+    final b = frame(Uint8List.fromList([1, 2, 3]));
+    final all = [...a, ...b];
+    final dec = FrameDecoder();
+    final out = <Uint8List>[];
+    for (var i = 0; i < all.length; i += 13) {
+      out.addAll(dec.add(all.sublist(i, i + 13 > all.length ? all.length : i + 13)));
+    }
+    expect(out.length, 2);
+    expect(out[0].length, 200);
+    expect(out[1], [1, 2, 3]);
+  });
+
+  test('DER : entiers', () {
+    expect(Der.integer(BigInt.zero), [0x02, 0x01, 0x00]);
+    expect(Der.integer(BigInt.from(128)), [0x02, 0x02, 0x00, 0x80]);
+    expect(Der.integer(BigInt.from(65537)), [0x02, 0x03, 0x01, 0x00, 0x01]);
+  });
+
+  test('secret d\'appairage : contrôle du premier octet', () {
+    final n1 = BigInt.parse('C0FFEE' * 40, radix: 16);
+    final n2 = BigInt.parse('BADA55' * 40, radix: 16);
+    final e = BigInt.from(65537);
+    final bytes = BytesBuilder()
+      ..add(bigIntToBytes(n1))
+      ..add([1, 0, 1])
+      ..add(bigIntToBytes(n2))
+      ..add([1, 0, 1])
+      ..add([0xAB, 0xCD]);
+    final h = SHA256Digest().process(bytes.toBytes());
+    final good = '${h[0].toRadixString(16).padLeft(2, '0')}ABCD';
+    final secret = computePairingSecret(
+      clientModulus: n1, clientExponent: e,
+      serverModulus: n2, serverExponent: e, code: good.toLowerCase(),
+    );
+    expect(secret, h);
+    final badPrefix = ((h[0] + 1) % 256).toRadixString(16).padLeft(2, '0');
+    expect(
+      () => computePairingSecret(
+        clientModulus: n1, clientExponent: e,
+        serverModulus: n2, serverExponent: e, code: '${badPrefix}ABCD',
+      ),
+      throwsA(isA<PairingException>()),
+    );
+  });
+
+  test('certificat client : valide, signé et accepté par TLS', () {
+    final id = generateIdentity('FRemote');
+    final der = fromPem(id.certPem);
+    final key = rsaPublicKeyFromCertDer(der);
+    expect(key.exponent, BigInt.from(65537));
+    expect(key.modulus.bitLength, 2048);
+
+    // Vérifie la signature du certificat.
+    final cert = DerNode.parseAt(der, 0).children;
+    final tbsBytes = _rawTlv(der, cert[0]);
+    final sig = cert[2].content.sublist(1);
+    final verifier = RSASigner(SHA256Digest(), '0609608648016503040201')
+      ..init(false, PublicKeyParameter<RSAPublicKey>(RSAPublicKey(key.modulus, key.exponent)));
+    expect(verifier.verifySignature(tbsBytes, RSASignature(Uint8List.fromList(sig))), isTrue);
+
+    // BoringSSL (dart:io) doit accepter le certificat et la clé.
+    expect(() => id.securityContext(), returnsNormally);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+}
+
+/// Octets bruts (en-tête compris) d'un nœud DER.
+Uint8List _rawTlv(Uint8List data, DerNode node) {
+  var headerLen = 2;
+  if (node.length >= 0x80) {
+    var n = node.length;
+    var count = 0;
+    while (n > 0) {
+      count++;
+      n >>= 8;
+    }
+    headerLen = 2 + count;
+  }
+  return Uint8List.fromList(data.sublist(node.start - headerLen, node.end));
+}
