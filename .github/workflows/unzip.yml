@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - name: Extraire le zip à la racine du dépôt
         run: |
@@ -26,7 +28,8 @@ jobs:
           if [ "$(ls -A /tmp/x | wc -l)" -eq 1 ] && [ -d "/tmp/x/$(ls -A /tmp/x)" ]; then
             SRC="/tmp/x/$(ls -A /tmp/x)"
           fi
-          rsync -a "$SRC"/ ./
+          # GitHub interdit au bot de modifier .github/workflows : on l'ignore
+          rsync -a --exclude '.github' "$SRC"/ ./
           git rm -q "$ZIP"
 
       - name: Enregistrer les fichiers (commit)
@@ -35,14 +38,15 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -m "Extraction de FRemote.zip" || echo "Rien à enregistrer"
-          git push
+          git push origin HEAD:${{ github.ref_name }}
 
       - name: Lancer la compilation
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f .github/workflows/build.yml ]; then
-            sleep 15
-            gh workflow run build.yml --ref "${GITHUB_REF_NAME}" \
+            gh workflow run build.yml --ref "${{ github.ref_name }}" \
               || echo "Lance « Build FRemote » à la main dans l'onglet Actions."
+          else
+            echo "build.yml absent : crée .github/workflows/build.yml puis relance."
           fi
