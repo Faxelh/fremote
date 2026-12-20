@@ -17,6 +17,11 @@ Fremote utilise le même protocole que l'app officielle Google TV (*Android TV R
 - ⚡ **Raccourcis** (appui long sur l'icône) sur iPhone et Android
 - 🧩 **Widget d'écran d'accueil Android** (power, volume, muet, lecture, clavier)
 
+### Nouveautés 2.0
+
+- 👆 **Écran tactile** : l'image de la TV sur le téléphone, et le toucher renvoyé aux bonnes coordonnées
+- 📦 Installation d'APK en flux, et second chemin d'envoi quand la copie restait bloquée à 0 %
+
 ### Nouveautés 1.9.0
 
 - ⚡ **Raccourcis** : une petite icône rejoue un chemin dans une app de la TV — « Reprendre », « Favoris », « Mes téléchargements »…

@@ -131,6 +131,17 @@ class AdbBridge(messenger: BinaryMessenger) {
                         guard.cancel(false)
                         ok(result, out)
                     }
+                    "pushExec" -> synchronized(adbLock) {
+                        alive()
+                        pushExec(call.argument<String>("local")!!, call.argument<String>("remote")!!,
+                            call.argument<Int>("id") ?: 0)
+                        ok(result, true)
+                    }
+                    "installStream" -> synchronized(adbLock) {
+                        alive()
+                        ok(result, installStream(call.argument<String>("local")!!,
+                            call.argument<Int>("id") ?: 0))
+                    }
                     "push" -> synchronized(adbLock) {
                         val m = alive()
                         push(m, call.argument<String>("local")!!, call.argument<String>("remote")!!,
@@ -204,6 +215,68 @@ class AdbBridge(messenger: BinaryMessenger) {
     }
 
     /** Copie un fichier sur la TV avec le protocole « sync ». */
+    /** Recopie le fichier dans le flux, en annonçant la progression. */
+    private fun copier(file: File, out: java.io.OutputStream, id: Int) {
+        val total = file.length().coerceAtLeast(1)
+        val buf = ByteArray(64 * 1024)
+        var sent = 0L
+        var lastPct = -1
+        FileInputStream(file).use { fis ->
+            while (true) {
+                val n = fis.read(buf)
+                if (n <= 0) break
+                out.write(buf, 0, n)
+                sent += n
+                val pct = (sent * 100 / total).toInt()
+                if (pct != lastPct) {
+                    lastPct = pct
+                    main.post {
+                        channel.invokeMethod("progress",
+                            mapOf("id" to id, "value" to sent.toDouble() / total))
+                    }
+                }
+            }
+        }
+        out.flush()
+    }
+
+    /**
+     * Copie sans passer par le protocole « sync », que certaines TV refusent :
+     * on ouvre un flux exec et on verse le fichier dans un `cat`.
+     */
+    private fun pushExec(local: String, remote: String, id: Int) {
+        val file = File(local)
+        val cible = "'" + remote.replace("'", "'\\''") + "'"
+        val stream = openStream("exec:cat > $cible")
+        try {
+            copier(file, stream.openOutputStream(), id)
+        } finally {
+            try {
+                stream.close()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    /**
+     * Installation en flux : l'APK part directement dans `pm install`, sans
+     * être déposé sur la TV. Rien à nettoyer ensuite.
+     */
+    private fun installStream(local: String, id: Int): String {
+        val file = File(local)
+        val taille = file.length().coerceAtLeast(1)
+        val stream = openStream("exec:pm install -r -S $taille")
+        try {
+            copier(file, stream.openOutputStream(), id)
+            return readAll(stream)
+        } finally {
+            try {
+                stream.close()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
     private fun push(m: FremoteAdbManager, local: String, remote: String, id: Int) {
         val file = File(local)
         val total = file.length().coerceAtLeast(1)

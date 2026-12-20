@@ -1,3 +1,8 @@
+Fremote 2.0.0
+- Nouveau : Écran tactile. Fremote affiche ce que montre la TV et renvoie tes touchers au bon endroit — pour les apps pensées pour un téléphone
+- Installation d'APK en flux : l'APK part droit dans l'installeur, sans dépôt sur la TV
+- Transfert de fichiers : nouveau chemin d'envoi quand la TV reste muette (plus de blocage à 0 %)
+
 Fremote 1.9.2
 - Raccourcis : rejeu pas à pas pour voir exactement où le chemin dérape
 - Vitesse de rejeu (rapide, normal, lent, très lent) pour les apps qui traînent

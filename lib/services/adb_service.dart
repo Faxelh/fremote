@@ -1,4 +1,5 @@
 // Gestion des apps de la TV et installation d'APK via ADB réseau.
+import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
@@ -297,10 +298,23 @@ class AdbService extends ChangeNotifier {
       };
       arm();
       try {
-        await Future.any([
-          _native.invokeMethod<bool>('push', {'local': f.path, 'remote': remote, 'id': 0}),
-          stalled.future,
-        ]);
+        // Deux chemins : « exec » (on verse le fichier dans un cat sur la TV)
+        // et « sync », le protocole historique que certaines TV refusent en
+        // restant muettes. On commence par exec, plus simple et plus fiable.
+        try {
+          await Future.any([
+            _native.invokeMethod<bool>(
+                'pushExec', {'local': f.path, 'remote': remote, 'id': 0}),
+            stalled.future,
+          ]);
+        } on PlatformException {
+          arm();
+          await Future.any([
+            _native.invokeMethod<bool>(
+                'push', {'local': f.path, 'remote': remote, 'id': 0}),
+            stalled.future,
+          ]);
+        }
       } on TimeoutException {
         _lost('Le transfert vers la TV est bloqué. Reconnecte-toi et réessaie.');
         throw AdbException('Le transfert vers la TV ne progresse plus.');
@@ -319,6 +333,58 @@ class AdbService extends ChangeNotifier {
     }
     await _conn!.push(f, remote, onProgress: onProgress);
   }
+
+  Future<String> _installStream(File apk) async {
+    final stalled = Completer<void>();
+    Timer? guard;
+    void arm() {
+      guard?.cancel();
+      guard = Timer(const Duration(seconds: 45), () {
+        if (!stalled.isCompleted) stalled.completeError(TimeoutException('bloqué'));
+      });
+    }
+
+    _onNativeProgress = (p) {
+      arm();
+      installProgress = p;
+      notifyListeners();
+    };
+    arm();
+    try {
+      final out = await Future.any([
+        _native.invokeMethod<String>('installStream', {'local': apk.path, 'id': 0}),
+        stalled.future.then((_) => null),
+      ]);
+      installProgress = null;
+      installStep = 'Installation sur la TV…';
+      notifyListeners();
+      final texte = (out ?? '').trim();
+      if (texte.isEmpty || texte.toLowerCase().contains('failure')) {
+        throw AdbException(texte.isEmpty ? 'Installation sans réponse' : texte);
+      }
+      return texte;
+    } finally {
+      guard?.cancel();
+      _onNativeProgress = null;
+    }
+  }
+
+  /// Image de ce qu'affiche la TV, pour l'écran tactile. Le PNG revient en
+  /// base64 : du texte, qui traverse le canal sans être abîmé.
+  Future<Uint8List> screenshot() async {
+    final b64 = await _run('screencap -p | base64',
+        timeout: const Duration(seconds: 60));
+    final propre = b64.replaceAll(RegExp(r'\s'), '');
+    if (propre.isEmpty) throw AdbException('La TV n\'a pas renvoyé d\'image.');
+    return base64Decode(propre);
+  }
+
+  /// Touche l'écran de la TV aux coordonnées données.
+  Future<void> tap(int x, int y) => _shell('input tap $x $y');
+
+  /// Glisse d'un point à un autre (durée en millisecondes).
+  Future<void> swipe(int x1, int y1, int x2, int y2, int duree) =>
+      _shell('input swipe $x1 $y1 $x2 $y2 $duree');
 
   Future<void> refreshApps() async {
     loadingApps = true;
@@ -378,6 +444,18 @@ class AdbService extends ChangeNotifier {
     notifyListeners();
     try {
       if (!await connect()) throw AdbException(message ?? 'Non connecté');
+      // Installation en flux : l'APK part droit dans `pm install`, sans être
+      // déposé sur la TV. Plus rapide, et rien à nettoyer après.
+      if (_useNative) {
+        try {
+          final out = await _installStream(apk);
+          unawaited(refreshApps());
+          return out;
+        } catch (e) {
+          installStep = 'Nouvel essai par dépôt du fichier…';
+          notifyListeners();
+        }
+      }
       const remote = '/data/local/tmp/fremote_install.apk';
       await _push(apk, remote, (p) {
         installProgress = p;

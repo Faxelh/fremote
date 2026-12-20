@@ -14,6 +14,7 @@ import 'i18n_text.dart';
 import 'media_browser.dart';
 import 'player_screen.dart';
 import 'send_link_screen.dart';
+import 'touch_screen.dart';
 import 'tv_apps_screen.dart';
 import 'palette.dart';
 
@@ -205,10 +206,11 @@ class CastTab extends StatelessWidget {
                     context, MaterialPageRoute<void>(builder: (_) => const CreativeScreen())),
               ),
               _Wide(
-                icon: Icons.drive_file_move_outline,
+                icon: Icons.touch_app,
                 color: const Color(0xFF8E6CFF),
-                label: 'Transfert de fichiers',
-                onTap: () => openFileTransfer(context),
+                label: 'Écran tactile',
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute<void>(builder: (_) => const TouchScreen())),
               ),
             ],
           ),
@@ -223,8 +225,27 @@ class CastTab extends StatelessWidget {
                   onTap: () => _mirror(context),
                 ),
                 _Wide(
-                  icon: Icons.help_outline,
+                  icon: Icons.drive_file_move_outline,
                   color: const Color(0xFF6C7A8E),
+                  label: 'Transfert de fichiers',
+                  onTap: () => openFileTransfer(context),
+                ),
+              ],
+            ),
+          ],
+          if (Platform.isIOS) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _Wide(
+                  icon: Icons.drive_file_move_outline,
+                  color: const Color(0xFF6C7A8E),
+                  label: 'Transfert de fichiers',
+                  onTap: () => openFileTransfer(context),
+                ),
+                _Wide(
+                  icon: Icons.help_outline,
+                  color: const Color(0xFF4F8CFF),
                   label: 'Centre d\'aide',
                   onTap: () => Navigator.push(context,
                       MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
