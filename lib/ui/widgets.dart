@@ -181,3 +181,94 @@ class StatusBanner extends StatelessWidget {
     );
   }
 }
+
+
+/// Bandeau de volume : apparaît quand les boutons du téléphone pilotent la TV.
+class VolumeOverlay extends StatefulWidget {
+  const VolumeOverlay({super.key});
+
+  @override
+  State<VolumeOverlay> createState() => _VolumeOverlayState();
+}
+
+class _VolumeOverlayState extends State<VolumeOverlay> {
+  final app = AppState.instance;
+  StreamSubscription<bool>? _sub;
+  Timer? _hide;
+  bool _show = false;
+  bool _up = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = app.volumePresses.stream.listen((up) {
+      if (!mounted) return;
+      setState(() {
+        _show = true;
+        _up = up;
+      });
+      _hide?.cancel();
+      _hide = Timer(const Duration(milliseconds: 1400), () {
+        if (mounted) setState(() => _show = false);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _hide?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final conn = app.connection;
+    final max = conn?.volumeMax ?? 0;
+    final level = conn?.volume ?? 0;
+    final scheme = Theme.of(context).colorScheme;
+    return IgnorePointer(
+      child: AnimatedOpacity(
+        opacity: _show ? 1 : 0,
+        duration: const Duration(milliseconds: 180),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.82),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  (conn?.muted ?? false)
+                      ? Icons.volume_off
+                      : (_up ? Icons.volume_up : Icons.volume_down),
+                  size: 40,
+                  color: Colors.white,
+                ),
+                const SizedBox(height: 8),
+                const Text('Volume TV', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                if (max > 0) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: 150,
+                    child: LinearProgressIndicator(
+                      value: level / max,
+                      minHeight: 6,
+                      backgroundColor: Colors.white24,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text('$level / $max', style: const TextStyle(color: Colors.white)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

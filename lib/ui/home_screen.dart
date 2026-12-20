@@ -183,7 +183,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          body: Column(
+          body: Stack(
+            children: [
+              Column(
             children: [
               StatusBanner(onPair: _pairActive, onAddTv: _openDevices),
               Expanded(
@@ -205,6 +207,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+            ],
+              ),
+              const Positioned.fill(child: VolumeOverlay()),
             ],
           ),
           bottomNavigationBar: NavigationBar(

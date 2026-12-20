@@ -12,29 +12,18 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
-    private var channel: MethodChannel? = null
-    private var initialAction: String? = null
-    private var adb: AdbBridge? = null
+    private var actions: MethodChannel? = null
     private var system: MethodChannel? = null
+    private var initialAction: String? = null
 
-    /** Boutons de volume du téléphone → volume de la TV (si activé dans Fremote). */
-    var volumeKeysToTv = false
+    /** Les boutons de volume du téléphone pilotent la TV (réglé depuis Fremote). */
+    private var volumeKeysToTv = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         initialAction = actionFrom(intent)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
-        adb = AdbBridge(messenger)
-        val sys = MethodChannel(messenger, "fremote/system")
-        sys.setMethodCallHandler { call, result ->
-            if (call.method == "setVolumeKeys") {
-                volumeKeysToTv = call.arguments as? Boolean ?: false
-                result.success(null)
-            } else {
-                result.notImplemented()
-            }
-        }
-        system = sys
+        AdbBridge(messenger)
 
         // Raccourcis et widget d'écran d'accueil
         val ch = MethodChannel(messenger, "fremote/actions")
@@ -46,7 +35,21 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
-        channel = ch
+        actions = ch
+
+        // Boutons de volume du téléphone
+        val sys = MethodChannel(messenger, "fremote/system")
+        sys.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setVolumeKeys" -> {
+                    volumeKeysToTv = call.arguments as? Boolean ?: false
+                    result.success(volumeKeysToTv)
+                }
+                "volumeKeysEnabled" -> result.success(volumeKeysToTv)
+                else -> result.notImplemented()
+            }
+        }
+        system = sys
 
         // Mises à jour intégrées : installation de l'APK téléchargé
         MethodChannel(messenger, "fremote/update").setMethodCallHandler { call, result ->
@@ -102,23 +105,41 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (volumeKeysToTv &&
-            (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
-        ) {
-            if (event.action == KeyEvent.ACTION_DOWN) {
-                system?.invokeMethod("volumeKey", if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP) "up" else "down")
-            }
-            return true
+    private fun isVolumeKey(code: Int) =
+        code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN
+
+    private fun forwardVolume(event: KeyEvent): Boolean {
+        if (!volumeKeysToTv || !isVolumeKey(event.keyCode)) return false
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            // repeatCount > 0 : touche maintenue, la TV reçoit une touche de plus.
+            system?.invokeMethod(
+                "volumeKey",
+                if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP) "up" else "down",
+            )
         }
+        return true
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (forwardVolume(event)) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (volumeKeysToTv && isVolumeKey(keyCode)) return forwardVolume(event)
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (volumeKeysToTv && isVolumeKey(keyCode)) return true
+        return super.onKeyUp(keyCode, event)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         val action = actionFrom(intent) ?: return
-        channel?.invokeMethod("action", action)
+        actions?.invokeMethod("action", action)
     }
 
     private fun actionFrom(intent: Intent?): String? {

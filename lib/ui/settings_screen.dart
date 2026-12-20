@@ -125,7 +125,11 @@ class SettingsScreen extends StatelessWidget {
               SwitchListTile(
                 secondary: const Icon(Icons.volume_up_outlined),
                 title: const Text('Boutons de volume → TV'),
-                subtitle: const Text('Les boutons de volume du téléphone règlent le volume de la TV.'),
+                subtitle: Text(app.connection == null
+                    ? 'Connecte-toi à une TV pour que les boutons agissent sur elle.'
+                    : (app.connection!.volumeMax > 0
+                        ? 'Volume de la TV : ${app.connection!.volume} / ${app.connection!.volumeMax}'
+                        : 'Les boutons de volume du téléphone règlent le volume de la TV.')),
                 value: app.volumeKeys,
                 onChanged: app.setVolumeKeys,
               ),

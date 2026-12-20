@@ -147,6 +147,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     activeId = tv.id;
     status = ConnStatus.idle;
     await _saveTvs();
+    _armVolumeKeys();
     notifyListeners();
     if (tv.paired) await connect();
   }
@@ -262,6 +263,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _conn = c;
     status = ConnStatus.connected;
     message = null;
+    _armVolumeKeys();
     notifyListeners();
     return true;
   }
@@ -321,23 +323,34 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Émis quand un bouton de volume du téléphone part vers la TV.
+  final volumePresses = StreamController<bool>.broadcast();
+
   void _setupVolumeKeys() {
     if (!Platform.isAndroid) return;
     _system.setMethodCallHandler((call) async {
       if (call.method == 'volumeKey') {
-        await sendKey(call.arguments == 'up' ? TvKey.volumeUp : TvKey.volumeDown);
+        final up = call.arguments == 'up';
+        volumePresses.add(up);
+        await sendKey(up ? TvKey.volumeUp : TvKey.volumeDown);
       }
       return null;
     });
-    _system.invokeMethod<void>('setVolumeKeys', volumeKeys).catchError((Object _) {});
+    _armVolumeKeys();
+  }
+
+  /// (Ré)active l'interception côté Android. Appelée au démarrage, au retour
+  /// dans l'app et à chaque changement de TV : le réglage ne se perd plus.
+  void _armVolumeKeys() {
+    if (!Platform.isAndroid) return;
+    final on = volumeKeys && active != null;
+    _system.invokeMethod<bool>('setVolumeKeys', on).catchError((Object _) => false);
   }
 
   Future<void> setVolumeKeys(bool v) async {
     volumeKeys = v;
     await _prefs.setBool('volumeKeys', v);
-    if (Platform.isAndroid) {
-      await _system.invokeMethod<void>('setVolumeKeys', v).catchError((Object _) {});
-    }
+    _armVolumeKeys();
     notifyListeners();
   }
 
@@ -430,6 +443,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _foreground = true;
+      _armVolumeKeys();
       if (active?.paired == true) connect();
     } else if (state == AppLifecycleState.paused) {
       _foreground = false;
