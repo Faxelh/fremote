@@ -213,6 +213,15 @@ class SettingsScreen extends StatelessWidget {
               onChanged: app.setKeysMode,
             ),
             SwitchListTile(
+              secondary: const Icon(Icons.swap_horiz),
+              title: const Text('Partage automatique de la TV'),
+              subtitle: const Text(
+                  'Beaucoup de TV n\'acceptent qu\'une télécommande à la fois. '
+                  'Après une minute sans action, Fremote rend la main ; il la reprend dès que tu appuies.'),
+              value: app.partageAuto,
+              onChanged: app.setPartageAuto,
+            ),
+            SwitchListTile(
               secondary: const Icon(Icons.volume_up_outlined),
               title: const Text('Boutons de volume → TV'),
               subtitle: Text(app.connection == null

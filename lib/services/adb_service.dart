@@ -403,6 +403,58 @@ class AdbService extends ChangeNotifier {
     return base64Decode(propre);
   }
 
+  /// Un élément visible à l'écran de la TV, avec son centre en pixels.
+  /// C'est ce qui permet de viser « Favoris » plutôt que « trois fois à
+  /// droite » : le bouton garde son nom même quand la grille bouge.
+  Future<List<({String nom, int x, int y})>> uiElements() async {
+    if (!await connect()) throw AdbException(message ?? 'Non connecté');
+    const fichier = '/sdcard/fremote_ui.xml';
+    final xml = await _run(
+        'uiautomator dump $fichier >/dev/null 2>&1; cat $fichier; rm -f $fichier',
+        timeout: const Duration(seconds: 45));
+    final sortie = <({String nom, int x, int y})>[];
+    final vus = <String>{};
+    final noeuds = RegExp(r'<node\b[^>]*>').allMatches(xml);
+    for (final n in noeuds) {
+      final balise = n.group(0)!;
+      String? attr(String nom) =>
+          RegExp('$nom="([^"]*)"').firstMatch(balise)?.group(1);
+      final texte = (attr('text') ?? '').trim();
+      final desc = (attr('content-desc') ?? '').trim();
+      final nom = texte.isNotEmpty ? texte : desc;
+      if (nom.isEmpty || nom.length > 60) continue;
+      final b = RegExp(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]')
+          .firstMatch(attr('bounds') ?? '');
+      if (b == null) continue;
+      final x1 = int.parse(b.group(1)!), y1 = int.parse(b.group(2)!);
+      final x2 = int.parse(b.group(3)!), y2 = int.parse(b.group(4)!);
+      if (x2 <= x1 || y2 <= y1) continue;
+      if (!vus.add(nom.toLowerCase())) continue;
+      sortie.add((nom: nom, x: (x1 + x2) ~/ 2, y: (y1 + y2) ~/ 2));
+    }
+    return sortie;
+  }
+
+  /// Cherche l'élément portant ce nom et le touche. Plusieurs essais : le
+  /// menu met parfois un instant à apparaître.
+  Future<bool> tapElement(String nom, {int essais = 3}) async {
+    final cherche = nom.trim().toLowerCase();
+    for (var i = 0; i < essais; i++) {
+      final elements = await uiElements();
+      for (final e in elements) {
+        final n = e.nom.toLowerCase();
+        if (n == cherche || n.contains(cherche)) {
+          await tap(e.x, e.y);
+          return true;
+        }
+      }
+      if (i < essais - 1) {
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+      }
+    }
+    return false;
+  }
+
   /// Touche l'écran de la TV aux coordonnées données.
   Future<void> tap(int x, int y) async {
     if (!await connect()) throw AdbException(message ?? 'Non connecté');

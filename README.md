@@ -66,8 +66,8 @@ Autant le dire tout de suite, ces limites ne viennent pas de l'app :
 - **iPhone : pas de recopie d'écran vers une Google TV.** Apple n'ouvre pas l'AirPlay à d'autres fabricants. « Envoyer à la TV » remplit ce rôle autrement.
 - **iPhone : pas d'appairage ADB sans fil.** Le protocole d'appairage d'Android n'est pas accessible depuis iOS. Il faut l'ADB classique sur le port 5555, à activer une fois depuis un Android (bouton « Activer l'ADB classique »).
 - **iPhone : les boutons de volume** ne sont pas donnés aux apps par iOS. Fremote suit le volume de sortie et le ramène à mi‑course pour garder de la marge ; il est remis comme avant quand tu quittes l'app.
-- **Une seule télécommande à la fois** sur beaucoup de TV : l'appairage reste valable pour plusieurs téléphones, mais la session de commande est souvent exclusive. « Libérer la TV » passe la main proprement.
-- **Un raccourci rejoue des directions, pas des cibles.** Dans une app dont le contenu bouge (grille de matchs en direct, par exemple), seul un chemin vers un menu fixe reste fiable.
+- **Une seule télécommande à la fois** sur beaucoup de TV : l'appairage reste valable pour plusieurs téléphones, mais la session de commande est souvent exclusive. Le partage automatique rend la main après une minute sans action et la reprend au premier appui, donc deux téléphones alternent sans rien toucher.
+- **Les raccourcis par direction** dépendent du point de départ. Pour les apps dont le contenu bouge, préfère les **cibles** : Fremote lit les noms affichés sur la TV et touche le bon bouton. Quand une app n'expose aucun nom, les directions restent le seul chemin.
 
 ---
 

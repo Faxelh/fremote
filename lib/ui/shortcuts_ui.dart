@@ -624,6 +624,45 @@ class _ShortcutEditScreenState extends State<ShortcutEditScreen> {
             divisions: 19,
             onChanged: (v) => setState(() => r.attente = v.round()),
           ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              const Expanded(
+                  child: Text('Cibles (plus fiable que les directions)',
+                      style: TextStyle(fontWeight: FontWeight.w600))),
+              IconButton(
+                tooltip: tr('Ajouter une cible'),
+                icon: const Icon(Icons.add_circle_outline),
+                onPressed: adb.connected ? _ajouterCible : null,
+              ),
+            ],
+          ),
+          Text(
+            adb.connected
+                ? 'Une cible, c\'est le nom d\'un bouton affiché sur la TV. Fremote le '
+                    'retrouve où qu\'il soit, même si la grille a changé depuis.'
+                : 'Une cible, c\'est le nom d\'un bouton affiché sur la TV. Il faut l\'ADB '
+                    'connecté pour lire les noms et pour les toucher.',
+            style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
+          ),
+          const SizedBox(height: 8),
+          if (r.cibles.isEmpty)
+            Text('Aucune cible.',
+                style: TextStyle(color: AppColors.faint(context)))
+          else
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (var i = 0; i < r.cibles.length; i++)
+                  Chip(
+                    avatar: const Icon(Icons.my_location, size: 16),
+                    label: Text(r.cibles[i]),
+                    onDeleted: () => setState(() => r.cibles.removeAt(i)),
+                  ),
+              ],
+            ),
+
           const SizedBox(height: 18),
           const Text('Vitesse de rejeu', style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
@@ -684,6 +723,115 @@ class _ShortcutEditScreenState extends State<ShortcutEditScreen> {
         ],
       ),
     );
+  }
+
+  /// Liste ce qui est affiché sur la TV pour choisir un bouton par son nom.
+  Future<void> _ajouterCible() async {
+    final saisie = TextEditingController();
+    List<({String nom, int x, int y})>? elements;
+    String? souci;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, maj) {
+          Future<void> lire() async {
+            maj(() {
+              souci = null;
+              elements = null;
+            });
+            try {
+              final e = await adb.uiElements();
+              maj(() => elements = e);
+            } catch (err) {
+              maj(() => souci = '$err');
+            }
+          }
+
+          if (elements == null && souci == null) lire();
+          return SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.75,
+            child: Column(
+              children: [
+                ListTile(
+                  title: const Text('Ce qui est affiché sur la TV',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  trailing: IconButton(
+                      icon: const Icon(Icons.refresh), onPressed: lire),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextField(
+                    controller: saisie,
+                    decoration: InputDecoration(
+                      hintText: tr('… ou tape le nom du bouton'),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.add),
+                        onPressed: () {
+                          final v = saisie.text.trim();
+                          if (v.isEmpty) return;
+                          setState(() => r.cibles.add(v));
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (souci != null)
+                  Expanded(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(souci!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                color: Theme.of(ctx).colorScheme.error)),
+                      ),
+                    ),
+                  )
+                else if (elements == null)
+                  const Expanded(child: Center(child: CircularProgressIndicator()))
+                else if (elements!.isEmpty)
+                  Expanded(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'Cette app ne donne aucun nom de bouton. Reste sur les '
+                          'directions enregistrées pour elle.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.muted(ctx)),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: elements!.length,
+                      itemBuilder: (_, i) {
+                        final e = elements![i];
+                        return ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.my_location, size: 20),
+                          title: Text(e.nom),
+                          onTap: () {
+                            setState(() => r.cibles.add(e.nom));
+                            Navigator.pop(ctx);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    saisie.dispose();
   }
 
   void _choisirApp() {

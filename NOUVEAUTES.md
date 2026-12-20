@@ -1,3 +1,8 @@
+Fremote 2.1.0
+- Partage automatique de la TV : après une minute sans action, Fremote rend la main ; il la reprend dès que tu appuies
+- Raccourcis par cible : vise « Favoris » par son nom au lieu de compter les appuis. Fremote lit ce qui est affiché et touche le bon bouton, où qu'il soit
+- La liste des boutons visibles sur la TV s'affiche pour choisir la cible
+
 Fremote 2.0.2
 - Écran tactile : les touchers passent enfin. L'image arrive en PNG brut et les commandes ADB sont servies dans l'ordre d'arrivée
 - Un toucher qui échoue le dit en français, en quelques secondes, au lieu d'attendre 45 s

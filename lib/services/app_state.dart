@@ -64,6 +64,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     deviceName = _prefs.getString('deviceName') ?? 'Fremote';
     keysMode = _prefs.getBool('keysMode') ?? true;
     volumeKeys = _prefs.getBool('volumeKeys') ?? true;
+    partageAuto = _prefs.getBool('partageAuto') ?? true;
     if (active == null && tvs.isNotEmpty) activeId = tvs.first.id;
     final appsJson = _prefs.getString('apps');
     apps = appsJson == null
@@ -273,6 +274,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _conn = c;
     status = ConnStatus.connected;
     message = null;
+    _armerInactivite();
     _armVolumeKeys();
     notifyListeners();
     return true;
@@ -286,11 +288,43 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// la reconnexion automatique est suspendue tant qu'on ne reprend pas.
   bool enPause = false;
 
+  /// Beaucoup de TV n'acceptent qu'une télécommande connectée à la fois.
+  /// Après une minute sans rien faire, Fremote rend la main tout seul :
+  /// l'autre téléphone peut prendre la suite, et le premier se reconnecte
+  /// de lui-même dès qu'on appuie sur une touche.
+  bool partageAuto = true;
+  Timer? _inactif;
+
+  void _armerInactivite() {
+    _inactif?.cancel();
+    if (!partageAuto) return;
+    _inactif = Timer(const Duration(seconds: 60), () {
+      if (!connected || enPause) return;
+      _dropConnection();
+      status = ConnStatus.idle;
+      message = 'TV libérée après une minute sans action. '
+          'Appuie sur une touche pour reprendre la main.';
+      notifyListeners();
+    });
+  }
+
+  Future<void> setPartageAuto(bool v) async {
+    partageAuto = v;
+    await _prefs.setBool('partageAuto', v);
+    if (v) {
+      _armerInactivite();
+    } else {
+      _inactif?.cancel();
+    }
+    notifyListeners();
+  }
+
   /// Rend la main : la TV n'accepte souvent qu'une télécommande à la fois,
   /// et ceci la libère pour l'autre téléphone sans défaire l'appairage.
   void liberer() {
     enPause = true;
     _retry?.cancel();
+    _inactif?.cancel();
     _dropConnection();
     status = ConnStatus.idle;
     message = 'TV libérée : une autre télécommande peut se connecter.';
@@ -320,6 +354,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> sendKey(int code, {int direction = KeyDirection.short}) async {
     if (!await connect()) return;
     _conn?.sendKey(code, direction: direction);
+    _armerInactivite();
   }
 
   Future<void> sendText(String text) async {

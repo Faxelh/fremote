@@ -21,7 +21,9 @@ class Raccourci {
     List<int>? pauses,
     this.texte = '',
     this.vitesse = 1.0,
-  })  : touches = touches ?? <int>[],
+    List<String>? cibles,
+  })  : cibles = cibles ?? <String>[],
+        touches = touches ?? <int>[],
         pauses = pauses ?? <int>[];
 
   final String id;
@@ -45,6 +47,11 @@ class Raccourci {
   /// Texte écrit à la fin (recherche, identifiant…).
   String texte;
 
+  /// Noms d'éléments à toucher après les appuis : « Favoris », « Reprendre »…
+  /// Fremote lit ce qui est affiché sur la TV et touche le bouton portant ce
+  /// nom, où qu'il se trouve. C'est une cible, pas une direction.
+  final List<String> cibles;
+
   /// Multiplie les pauses au rejeu. 2 = deux fois plus lent, pour les apps
   /// qui mettent du temps à déplacer le curseur.
   double vitesse;
@@ -64,6 +71,7 @@ class Raccourci {
         'p': pauses,
         't': texte,
         'v': vitesse,
+        'c2': cibles,
       };
 
   static Raccourci? lire(String brut) {
@@ -80,6 +88,7 @@ class Raccourci {
         pauses: ((m['p'] as List?) ?? const []).map((e) => (e as num).toInt()).toList(),
         texte: (m['t'] as String?) ?? '',
         vitesse: (m['v'] as num?)?.toDouble() ?? 1.0,
+        cibles: ((m['c2'] as List?) ?? const []).map((e) => '$e').toList(),
       );
     } catch (_) {
       return null;
@@ -97,6 +106,7 @@ class Raccourci {
         pauses: [...pauses],
         texte: texte,
         vitesse: vitesse,
+        cibles: [...cibles],
       );
 }
 
@@ -253,6 +263,16 @@ class Raccourcis extends ChangeNotifier {
         etape = i + 1;
         notifyListeners();
         await app.sendKey(r.touches[i]);
+      }
+      for (final cible in r.cibles) {
+        await Future<void>.delayed(
+            Duration(milliseconds: (600 * r.vitesse).round()));
+        final trouve = await AdbService.instance.tapElement(cible);
+        if (!trouve) {
+          erreur = 'Rien ne s\'appelle « $cible » sur l\'écran de la TV.';
+          notifyListeners();
+          break;
+        }
       }
       if (r.texte.isNotEmpty) {
         await Future<void>.delayed(const Duration(milliseconds: 400));
