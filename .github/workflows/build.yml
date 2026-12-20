@@ -42,14 +42,8 @@ jobs:
       - name: Générer les fichiers natifs manquants
         run: |
           flutter create --platforms=android,ios --org com.faxel --project-name fremote .
-          # androidx.core (FileProvider) pour l'installation des mises à jour
-          G=android/app/build.gradle.kts
-          if [ -f "$G" ]; then
-            grep -q 'androidx.core:core' "$G" || printf '\ndependencies {\n    implementation("androidx.core:core:1.13.1")\n}\n' >> "$G"
-          else
-            G=android/app/build.gradle
-            grep -q 'androidx.core:core' "$G" || printf "\ndependencies {\n    implementation 'androidx.core:core:1.13.1'\n}\n" >> "$G"
-          fi
+          # Dépendances natives : androidx.core (mises à jour), libadb-android + Conscrypt (ADB sans fil)
+          bash scripts/android_setup.sh
 
       - name: Dépendances
         run: flutter pub get
@@ -119,17 +113,8 @@ jobs:
       - name: Générer les fichiers natifs manquants
         run: flutter create --platforms=android,ios --org com.faxel --project-name fremote .
 
-      - name: Réglages iOS (réseau local, photos, musique)
-        run: |
-          PLIST=ios/Runner/Info.plist
-          plutil -replace NSLocalNetworkUsageDescription -string "FRemote utilise le réseau local pour trouver et contrôler ta Google TV." "$PLIST"
-          plutil -replace NSBonjourServices -json '["_androidtvremote2._tcp"]' "$PLIST"
-          plutil -replace CFBundleDisplayName -string "FRemote" "$PLIST"
-          plutil -replace NSPhotoLibraryUsageDescription -string "FRemote lit tes photos et vidéos pour les afficher sur la TV." "$PLIST"
-          plutil -replace NSAppleMusicUsageDescription -string "FRemote lit ta musique pour la diffuser sur la TV." "$PLIST"
-          plutil -replace NSMicrophoneUsageDescription -string "FRemote utilise le micro pour parler à l'Assistant Google de la TV." "$PLIST"
-          plutil -replace LSApplicationQueriesSchemes -json '["sidestore","altstore"]' "$PLIST"
-          plutil -lint "$PLIST"
+      - name: Réglages iOS (autorisations)
+        run: bash tool/patch_ios.sh
 
       - name: Dépendances
         run: flutter pub get
