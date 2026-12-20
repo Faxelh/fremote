@@ -166,6 +166,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       page = const HistoryScreen();
                     case 'rac':
                       page = const ShortcutsScreen();
+                    case 'lib':
+                      if (app.enPause) {
+                        app.reprendre();
+                      } else {
+                        app.liberer();
+                      }
                     case 'set':
                       page = const SettingsScreen();
                     case 'maj':
@@ -176,8 +182,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => p));
                   }
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'tv', child: Text('Mes TV')),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                      value: 'lib',
+                      child: Text(app.enPause
+                          ? tr('Reprendre la main sur la TV')
+                          : tr('Libérer la TV'))),
+                  const PopupMenuItem(value: 'tv', child: Text('Mes TV')),
                   PopupMenuItem(value: 'fav', child: Text('Favoris')),
                   PopupMenuItem(value: 'hist', child: Text('Historique')),
                   PopupMenuItem(value: 'rac', child: Text('Raccourcis')),

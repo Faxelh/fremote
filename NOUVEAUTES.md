@@ -1,3 +1,7 @@
+Fremote 1.9.1
+- « Libérer la TV » dans le menu ⋮ : rend la main à l'autre téléphone sans défaire l'appairage
+- Message juste quand la TV est déjà prise par une autre télécommande (au lieu de redemander l'appairage pour rien)
+
 Fremote 1.9.0
 - Nouveau : les Raccourcis. Une petite icône = un chemin dans une app de la TV (Reprendre, Favoris, Mes téléchargements, TV en direct…)
 - Enregistre le chemin en naviguant : chaque appui part vers la TV et s'ajoute au raccourci

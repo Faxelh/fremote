@@ -183,6 +183,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<bool> connect() {
+    enPause = false;
     if (connected) return Future.value(true);
     final pending = _connecting;
     if (pending != null) return pending;
@@ -239,15 +240,24 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (e) {
       await c.close();
       if (activeId != tv.id) return false;
-      // L'appairage est conservé : on ne le redemande que si la TV refuse
-      // clairement le certificat, sinon on réessaie tout seul.
-      final refused = e is HandshakeException || e is TlsException ||
-          '$e'.contains('CERTIFICATE') || '$e'.contains('fermée');
-      if (refused && _refusals >= 1) {
+      // L'appairage est conservé. Deux échecs très différents :
+      // le certificat refusé (il faut réappairer) et la session fermée
+      // aussitôt, qui veut presque toujours dire qu'une autre télécommande
+      // tient déjà la TV. Redemander l'appairage dans ce cas ne sert à rien.
+      final certificat = e is HandshakeException ||
+          e is TlsException ||
+          '$e'.contains('CERTIFICATE');
+      final occupee = !certificat && '$e'.contains('fermée');
+      if (certificat && _refusals >= 1) {
         status = ConnStatus.needsPairing;
         message = 'La TV a refusé la connexion : refais l\'appairage.';
+      } else if (occupee && _refusals >= 1) {
+        status = ConnStatus.idle;
+        message = 'La TV est déjà prise par une autre télécommande. '
+            'Ferme l\'autre app, puis réessaie.';
+        _scheduleReconnect();
       } else {
-        if (refused) _refusals++;
+        if (certificat || occupee) _refusals++;
         status = ConnStatus.idle;
         message = 'Connexion interrompue, nouvelle tentative…';
         _scheduleReconnect();
@@ -272,11 +282,36 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _retry;
   bool _foreground = true;
 
+  /// Vrai quand on a volontairement rendu la TV à une autre télécommande :
+  /// la reconnexion automatique est suspendue tant qu'on ne reprend pas.
+  bool enPause = false;
+
+  /// Rend la main : la TV n'accepte souvent qu'une télécommande à la fois,
+  /// et ceci la libère pour l'autre téléphone sans défaire l'appairage.
+  void liberer() {
+    enPause = true;
+    _retry?.cancel();
+    _dropConnection();
+    status = ConnStatus.idle;
+    message = 'TV libérée : une autre télécommande peut se connecter.';
+    notifyListeners();
+  }
+
+  Future<bool> reprendre() {
+    enPause = false;
+    _refusals = 0;
+    message = null;
+    notifyListeners();
+    return connect();
+  }
+
   /// Reconnexion automatique (la TV reste appairée).
   void _scheduleReconnect() {
     _retry?.cancel();
     _retry = Timer(const Duration(seconds: 3), () {
-      if (_foreground && !connected && active?.paired == true) connect();
+      if (_foreground && !enPause && !connected && active?.paired == true) {
+        connect();
+      }
     });
   }
 
@@ -444,7 +479,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _foreground = true;
       _armVolumeKeys();
-      if (active?.paired == true) connect();
+      if (!enPause && active?.paired == true) connect();
     } else if (state == AppLifecycleState.paused) {
       _foreground = false;
       _retry?.cancel();
