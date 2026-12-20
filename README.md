@@ -17,6 +17,11 @@ Fremote utilise le même protocole que l'app officielle Google TV (*Android TV R
 - ⚡ **Raccourcis** (appui long sur l'icône) sur iPhone et Android
 - 🧩 **Widget d'écran d'accueil Android** (power, volume, muet, lecture, clavier)
 
+### Nouveautés 1.7
+
+- 🍏 **iPhone : boutons de volume → TV** (iOS ne donne pas les touches aux apps : Fremote surveille le volume de sortie et le remet à mi-course)
+- 🔁 Compilation : réessai automatique en cas d'erreur réseau Maven
+
 ### Nouveautés 1.6
 
 - 🌗 **Thème** sombre / clair / automatique, et **icône de l'app au choix** (6 variantes)

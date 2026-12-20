@@ -212,17 +212,25 @@ class SettingsScreen extends StatelessWidget {
               value: app.keysMode,
               onChanged: app.setKeysMode,
             ),
-            if (Platform.isAndroid)
-              SwitchListTile(
-                secondary: const Icon(Icons.volume_up_outlined),
-                title: const Text('Boutons de volume → TV'),
-                subtitle: Text(app.connection == null
-                    ? 'Connecte-toi à une TV pour que les boutons agissent sur elle.'
-                    : (app.connection!.volumeMax > 0
-                        ? 'Volume de la TV : ${app.connection!.volume} / ${app.connection!.volumeMax}'
-                        : 'Les boutons de volume du téléphone règlent le volume de la TV.')),
-                value: app.volumeKeys,
-                onChanged: app.setVolumeKeys,
+            SwitchListTile(
+              secondary: const Icon(Icons.volume_up_outlined),
+              title: const Text('Boutons de volume → TV'),
+              subtitle: Text(app.connection == null
+                  ? 'Connecte-toi à une TV pour que les boutons agissent sur elle.'
+                  : (app.connection!.volumeMax > 0
+                      ? 'Volume de la TV : ${app.connection!.volume} / ${app.connection!.volumeMax}'
+                      : 'Les boutons de volume du téléphone règlent le volume de la TV.')),
+              value: app.volumeKeys,
+              onChanged: app.setVolumeKeys,
+            ),
+            if (Platform.isIOS)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(72, 0, 16, 8),
+                child: Text(
+                  'Sur iPhone, Fremote règle le volume du téléphone à mi-course pour détecter les appuis. '
+                  'Il est remis comme avant quand tu quittes l\'app.',
+                  style: TextStyle(fontSize: 12),
+                ),
               ),
             const Divider(),
             const Padding(

@@ -327,7 +327,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final volumePresses = StreamController<bool>.broadcast();
 
   void _setupVolumeKeys() {
-    if (!Platform.isAndroid) return;
     _system.setMethodCallHandler((call) async {
       if (call.method == 'volumeKey') {
         final up = call.arguments == 'up';
@@ -342,8 +341,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// (Ré)active l'interception côté Android. Appelée au démarrage, au retour
   /// dans l'app et à chaque changement de TV : le réglage ne se perd plus.
   void _armVolumeKeys() {
-    if (!Platform.isAndroid) return;
-    final on = volumeKeys && active != null;
+    // Android : interception des touches. iPhone : surveillance du volume de
+    // sortie (iOS ne donne pas les touches aux apps).
+    final on = volumeKeys && active != null && _foreground;
     _system.invokeMethod<bool>('setVolumeKeys', on).catchError((Object _) => false);
   }
 
@@ -448,6 +448,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.paused) {
       _foreground = false;
       _retry?.cancel();
+      _armVolumeKeys();
       _dropConnection();
       if (active != null && status == ConnStatus.connected) {
         status = ConnStatus.idle;

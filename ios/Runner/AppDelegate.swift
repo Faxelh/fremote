@@ -1,19 +1,97 @@
+import AVFoundation
 import Flutter
+import MediaPlayer
 import UIKit
+
+/// Boutons de volume de l'iPhone → volume de la TV.
+/// iOS ne donne pas les touches aux apps : on surveille le volume de sortie,
+/// on envoie la commande à la TV, puis on remet le volume du téléphone au
+/// milieu pour pouvoir détecter l'appui suivant. Le bandeau volume d'iOS est
+/// masqué par la vue MPVolumeView cachée.
+final class VolumeKeys: NSObject {
+  private var volumeView: MPVolumeView?
+  private var observation: NSKeyValueObservation?
+  private let session = AVAudioSession.sharedInstance()
+  private let baseline: Float = 0.5
+  private var suppressUntil = Date.distantPast
+  private var savedVolume: Float?
+
+  var onKey: ((String) -> Void)?
+  private(set) var active = false
+
+  func start(in window: UIWindow?) {
+    guard !active, let window = window else { return }
+    do {
+      try session.setCategory(.ambient, options: [.mixWithOthers])
+      try session.setActive(true)
+    } catch {
+      return
+    }
+
+    let view = MPVolumeView(frame: CGRect(x: -4000, y: -4000, width: 1, height: 1))
+    view.alpha = 0.01
+    view.isUserInteractionEnabled = false
+    window.addSubview(view)
+    volumeView = view
+
+    savedVolume = session.outputVolume
+    suppressUntil = Date().addingTimeInterval(0.6)
+    setSystemVolume(baseline)
+
+    observation = session.observe(\.outputVolume, options: [.new]) { [weak self] _, change in
+      guard let self = self, let value = change.newValue else { return }
+      if Date() < self.suppressUntil { return }
+      let delta = value - self.baseline
+      if abs(delta) < 0.005 { return }
+      self.onKey?(delta > 0 ? "up" : "down")
+      self.suppressUntil = Date().addingTimeInterval(0.35)
+      self.setSystemVolume(self.baseline)
+    }
+    active = true
+  }
+
+  func stop() {
+    guard active else { return }
+    observation?.invalidate()
+    observation = nil
+    if let saved = savedVolume {
+      suppressUntil = Date().addingTimeInterval(0.6)
+      setSystemVolume(saved)
+    }
+    let view = volumeView
+    volumeView = nil
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+      view?.removeFromSuperview()
+      try? self.session.setActive(false, options: [.notifyOthersOnDeactivation])
+    }
+    active = false
+  }
+
+  private func setSystemVolume(_ value: Float) {
+    guard let slider = volumeView?.subviews.compactMap({ $0 as? UISlider }).first else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+      slider.value = value
+      slider.sendActions(for: .valueChanged)
+    }
+  }
+}
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
+  private let volumeKeys = VolumeKeys()
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     GeneratedPluginRegistrant.register(with: self)
 
-    // Icône de l'app au choix (Réglages › Apparence › Icône).
     if let controller = window?.rootViewController as? FlutterViewController {
-      let channel = FlutterMethodChannel(
-        name: "fremote/update", binaryMessenger: controller.binaryMessenger)
-      channel.setMethodCallHandler { call, result in
+      let messenger = controller.binaryMessenger
+
+      // Icône de l'app au choix (Réglages › Apparence › Icône).
+      let update = FlutterMethodChannel(name: "fremote/update", binaryMessenger: messenger)
+      update.setMethodCallHandler { call, result in
         switch call.method {
         case "setIcon":
           guard UIApplication.shared.supportsAlternateIcons else {
@@ -35,8 +113,36 @@ import UIKit
           result(FlutterMethodNotImplemented)
         }
       }
+
+      // Boutons de volume de l'iPhone → TV.
+      let system = FlutterMethodChannel(name: "fremote/system", binaryMessenger: messenger)
+      volumeKeys.onKey = { [weak system] direction in
+        system?.invokeMethod("volumeKey", arguments: direction)
+      }
+      system.setMethodCallHandler { [weak self] call, result in
+        guard let self = self else { return }
+        switch call.method {
+        case "setVolumeKeys":
+          let on = call.arguments as? Bool ?? false
+          if on {
+            self.volumeKeys.start(in: self.window)
+          } else {
+            self.volumeKeys.stop()
+          }
+          result(self.volumeKeys.active)
+        case "volumeKeysEnabled":
+          result(self.volumeKeys.active)
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
     }
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  override func applicationWillResignActive(_ application: UIApplication) {
+    volumeKeys.stop()
+    super.applicationWillResignActive(application)
   }
 }

@@ -1,4 +1,6 @@
-Fremote 1.6.1
+Fremote 1.7
+- iPhone : les boutons de volume pilotent enfin la TV
+- Compilation : réessai automatique quand Maven répond « trop de requêtes »
 - Apps de la TV et installation d'APK : fin de l'erreur « connect() must be called first » (une seule opération ADB à la fois + reconnexion automatique)
 - Thème : sombre, clair ou comme le téléphone
 - Icône de l'app au choix : Original, Nuit, Corail, Forêt, Violet, Minimal
