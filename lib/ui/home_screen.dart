@@ -13,6 +13,7 @@ import 'remote_tab.dart';
 import 'touchpad_tab.dart';
 import 'history_screen.dart';
 import 'settings_screen.dart';
+import 'shortcuts_ui.dart';
 import 'update_ui.dart';
 import 'widgets.dart';
 import 'i18n_text.dart';
@@ -163,6 +164,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       page = const HistoryScreen(bookmarks: true);
                     case 'hist':
                       page = const HistoryScreen();
+                    case 'rac':
+                      page = const ShortcutsScreen();
                     case 'set':
                       page = const SettingsScreen();
                     case 'maj':
@@ -177,6 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   PopupMenuItem(value: 'tv', child: Text('Mes TV')),
                   PopupMenuItem(value: 'fav', child: Text('Favoris')),
                   PopupMenuItem(value: 'hist', child: Text('Historique')),
+                  PopupMenuItem(value: 'rac', child: Text('Raccourcis')),
                   PopupMenuItem(value: 'set', child: Text('Réglages')),
                   PopupMenuItem(value: 'maj', child: Text('Mises à jour')),
                 ],

@@ -349,6 +349,10 @@ class AdbService extends ChangeNotifier {
 
   Future<void> forceStop(TvAppInfo app) => _shell('am force-stop ${app.package}');
 
+  /// Ouvre une app à partir de son nom de paquet (utilisé par les raccourcis).
+  Future<void> openPackage(String package) =>
+      _shell('monkey -p $package -c android.intent.category.LAUNCHER 1');
+
   /// Ouvre un lien sur la TV (solution de repli quand la télécommande n'est
   /// pas connectée mais que l'ADB l'est).
   Future<void> openUrl(String url) =>

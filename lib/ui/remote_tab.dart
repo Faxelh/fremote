@@ -6,6 +6,7 @@ import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
 import '../services/assistant.dart';
 import 'i18n_text.dart';
+import 'shortcuts_ui.dart';
 import 'widgets.dart';
 import 'palette.dart';
 
@@ -43,6 +44,7 @@ class _RemoteTabState extends State<RemoteTab> {
                   onSelectionChanged: (v) => setState(() => _page = v.first),
                 ),
               ),
+              if (_page == 0) const ShortcutsBar(),
               Expanded(
                 child: _page == 0
                     ? _RemotePad(scale: scale.toDouble(), onKeyboard: widget.onKeyboard)

@@ -1,3 +1,9 @@
+Fremote 1.9.0
+- Nouveau : les Raccourcis. Une petite icône = un chemin dans une app de la TV (Reprendre, Favoris, Mes téléchargements, TV en direct…)
+- Enregistre le chemin en naviguant : chaque appui part vers la TV et s'ajoute au raccourci
+- Un raccourci peut ouvrir l'app d'abord (via ADB), rejouer les appuis, puis écrire un texte
+- Icône, couleur, ordre et modèles tout prêts ; la bande apparaît au-dessus de la télécommande
+
 Fremote 1.8.0
 - « Envoyer à la TV » complété : historique daté, favoris, grille de sites fréquents modifiable, aide
 - Chaque envoi garde un titre lisible (service + recherche) et son heure
