@@ -258,7 +258,12 @@ class AdbService extends ChangeNotifier {
                 .timeout(timeout + const Duration(seconds: 5))) ??
             '';
       }
-      return await _conn!.shell(cmd, timeout: timeout);
+      final conn = _conn;
+      if (conn == null) {
+        throw AdbException('ADB non connecté. Active l\'ADB sur la TV, '
+            'puis connecte-toi depuis « Apps de la TV » ou « Installer un APK ».');
+      }
+      return await conn.shell(cmd, timeout: timeout);
     } on TimeoutException {
       _lost('La TV ne répond plus aux commandes. Reconnecte-toi.');
       rethrow;
@@ -372,6 +377,11 @@ class AdbService extends ChangeNotifier {
   /// Image de ce qu'affiche la TV, pour l'écran tactile. Le PNG revient en
   /// base64 : du texte, qui traverse le canal sans être abîmé.
   Future<Uint8List> screenshot() async {
+    if (!await connect()) {
+      throw AdbException(message ??
+          'ADB non connecté. Active l\'ADB sur la TV, puis connecte-toi '
+          'depuis « Apps de la TV » ou « Installer un APK ».');
+    }
     final b64 = await _run('screencap -p | base64',
         timeout: const Duration(seconds: 60));
     final propre = b64.replaceAll(RegExp(r'\s'), '');

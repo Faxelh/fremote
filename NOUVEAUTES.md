@@ -1,3 +1,7 @@
+Fremote 2.0.1
+- iPhone : l'écran tactile dit maintenant que l'ADB manque, au lieu d'une erreur technique
+- Écran tactile : pincement à deux doigts pour agrandir, mode plein écran, image conservée pendant le rafraîchissement
+
 Fremote 2.0.0
 - Nouveau : Écran tactile. Fremote affiche ce que montre la TV et renvoie tes touchers au bon endroit — pour les apps pensées pour un téléphone
 - Installation d'APK en flux : l'APK part droit dans l'installeur, sans dépôt sur la TV

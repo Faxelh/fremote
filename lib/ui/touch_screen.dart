@@ -30,13 +30,21 @@ class _TouchScreenState extends State<TouchScreen> {
   int _hauteur = 0;
   bool _charge = false;
   bool _auto = true;
+  bool _pleinEcran = false;
   String? _erreur;
   Offset? _depart;
+  final _zoom = TransformationController();
 
   @override
   void initState() {
     super.initState();
     _rafraichir();
+  }
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    super.dispose();
   }
 
   Future<void> _rafraichir() async {
@@ -128,25 +136,32 @@ class _TouchScreenState extends State<TouchScreen> {
             icon: Icon(_auto ? Icons.motion_photos_auto : Icons.pause_circle_outline),
             onPressed: () => setState(() => _auto = !_auto),
           ),
+          IconButton(
+            tooltip: tr('Plein écran'),
+            icon: Icon(_pleinEcran ? Icons.fullscreen_exit : Icons.fullscreen),
+            onPressed: () => setState(() => _pleinEcran = !_pleinEcran),
+          ),
         ],
       ),
       body: Column(
         children: [
-          if (!adb.connected)
+          if (!adb.connected && !_pleinEcran)
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(
                 'L\'écran tactile passe par l\'ADB. Connecte-le dans « Apps de la TV » '
                 'ou « Installer un APK », puis reviens ici.',
-                style: TextStyle(color: AppColors.muted(context)),
+                style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
               ),
             ),
           if (_erreur != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
               child: Text(_erreur!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  style: TextStyle(
+                      fontSize: 12, color: Theme.of(context).colorScheme.error)),
             ),
+          if (_charge) const LinearProgressIndicator(minHeight: 2),
           Expanded(
             child: Center(
               child: _image == null
@@ -165,63 +180,75 @@ class _TouchScreenState extends State<TouchScreen> {
                           w = h * ratio;
                         }
                         final vue = Size(w, h);
-                        return GestureDetector(
-                          onTapUp: (d) => _toucher(d.localPosition, vue),
-                          onPanStart: (d) => _depart = d.localPosition,
-                          onPanEnd: (d) {
-                            final de = _depart;
-                            _depart = null;
-                            if (de == null) return;
-                            // On ne glisse que si le doigt a vraiment voyagé.
-                            final vers = de + (d.velocity.pixelsPerSecond / 6);
-                            if ((vers - de).distance < 24) return;
-                            _glisser(de, vers, vue);
-                          },
-                          child: SizedBox(
-                            width: w,
-                            height: h,
-                            child: Image.memory(_image!,
-                                fit: BoxFit.fill, gaplessPlayback: true),
+                        // Pincement à deux doigts pour agrandir ; un doigt
+                        // reste réservé au toucher et au balayage de la TV.
+                        return InteractiveViewer(
+                          transformationController: _zoom,
+                          panEnabled: false,
+                          minScale: 1,
+                          maxScale: 6,
+                          child: GestureDetector(
+                            onTapUp: (d) => _toucher(d.localPosition, vue),
+                            onPanStart: (d) => _depart = d.localPosition,
+                            onPanEnd: (d) {
+                              final de = _depart;
+                              _depart = null;
+                              if (de == null) return;
+                              final vers = de + (d.velocity.pixelsPerSecond / 6);
+                              if ((vers - de).distance < 24) return;
+                              _glisser(de, vers, vue);
+                            },
+                            child: SizedBox(
+                              width: w,
+                              height: h,
+                              child: Image.memory(_image!,
+                                  fit: BoxFit.fill, gaplessPlayback: true),
+                            ),
                           ),
                         );
                       },
                     ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
-            child: Column(
-              children: [
-                Text(
-                  'Touche l\'image : la TV est touchée au même endroit. Balaie pour faire défiler.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _Bouton(Icons.arrow_back, tr('Retour'), () async {
-                      await app.sendKey(TvKey.back);
-                      await _apresAction();
-                    }),
-                    _Bouton(Icons.home, tr('Accueil'), () async {
-                      await app.sendKey(TvKey.home);
-                      await _apresAction();
-                    }),
-                    _Bouton(Icons.menu, tr('Menu'), () async {
-                      await app.sendKey(TvKey.menu);
-                      await _apresAction();
-                    }),
-                    _Bouton(Icons.keyboard, tr('Clavier'), () async {
-                      await app.sendKey(TvKey.search);
-                      await _apresAction();
-                    }),
-                  ],
-                ),
-              ],
+          if (!_pleinEcran)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+              child: Column(
+                children: [
+                  Text(
+                    MediaQuery.of(context).orientation == Orientation.portrait
+                        ? 'Touche l\'image : la TV est touchée au même endroit. Pince à deux doigts pour agrandir, '
+                            'et tourne le téléphone pour une image bien plus grande.'
+                        : 'Touche l\'image : la TV est touchée au même endroit. Balaie pour faire défiler, '
+                            'pince à deux doigts pour agrandir.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11, color: AppColors.muted(context)),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      _Bouton(Icons.arrow_back, tr('Retour'), () async {
+                        await app.sendKey(TvKey.back);
+                        await _apresAction();
+                      }),
+                      _Bouton(Icons.home, tr('Accueil'), () async {
+                        await app.sendKey(TvKey.home);
+                        await _apresAction();
+                      }),
+                      _Bouton(Icons.menu, tr('Menu'), () async {
+                        await app.sendKey(TvKey.menu);
+                        await _apresAction();
+                      }),
+                      _Bouton(Icons.zoom_out_map, tr('Ajuster'), () async {
+                        _zoom.value = Matrix4.identity();
+                        setState(() {});
+                      }),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
