@@ -1,7 +1,7 @@
-# Compile FRemote (APK Android + IPA iPhone) et publie chaque version dans
+# Compile Fremote (APK Android + IPA iPhone) et publie chaque version dans
 # « Releases » : l'app la détecte et propose la mise à jour toute seule.
 # Version automatique : Année.Mois.N (N = numéro de la mise à jour dans le mois).
-name: Build FRemote
+name: Build Fremote
 
 on:
   push:
@@ -68,12 +68,12 @@ jobs:
           flutter build apk --release \
             --build-name="$APP_VERSION" --build-number="$APP_BUILD" \
             --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD"
-          cp build/app/outputs/flutter-apk/app-release.apk FRemote.apk
+          cp build/app/outputs/flutter-apk/app-release.apk Fremote.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FRemote-android
-          path: FRemote.apk
+          name: Fremote-android
+          path: Fremote.apk
 
       - name: Publier la mise à jour Android
         env:
@@ -84,14 +84,14 @@ jobs:
           set -e
           reessayer() { for i in 1 2 3 4; do "$@" && return 0; sleep 15; done; return 1; }
           NOTES=$(cat NOUVEAUTES.md 2>/dev/null || git log -1 --pretty=%s)
-          reessayer gh release create "android-$APP_BUILD" FRemote.apk \
-            --repo "$DEPOT" --title "FRemote Android $APP_VERSION" \
+          reessayer gh release create "android-$APP_BUILD" Fremote.apk \
+            --repo "$DEPOT" --title "Fremote Android $APP_VERSION" \
             --notes "$NOTES" --target "${{ github.sha }}"
           # On garde les 5 dernières versions Android.
           gh release list --repo "$DEPOT" --limit 100 --json tagName -q '.[].tagName' \
             | grep -E '^android-[0-9]+$' | sort -t- -k2 -n -r | tail -n +6 \
             | xargs -r -I{} gh release delete {} --repo "$DEPOT" --yes --cleanup-tag || true
-          echo "- Publié : FRemote Android $APP_VERSION (android-$APP_BUILD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Publié : Fremote Android $APP_VERSION (android-$APP_BUILD)" >> "$GITHUB_STEP_SUMMARY"
 
   ios:
     name: IPA iOS (non signée)
@@ -131,12 +131,12 @@ jobs:
             --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD"
           rm -rf build/ipa && mkdir -p build/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
-          cd build/ipa && zip -qry ../../FRemote.ipa Payload
+          cd build/ipa && zip -qry ../../Fremote.ipa Payload
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FRemote-ios
-          path: FRemote.ipa
+          name: Fremote-ios
+          path: Fremote.ipa
 
       # Publie l'IPA et met à jour la source SideStore / AltStore.
       - name: Publier la mise à jour iPhone
@@ -148,15 +148,15 @@ jobs:
           set -e
           reessayer() { for i in 1 2 3 4; do "$@" && return 0; sleep 15; done; return 1; }
           NOTES=$(cat NOUVEAUTES.md 2>/dev/null || git log -1 --pretty=%s)
-          reessayer gh release create "ios-$APP_BUILD" FRemote.ipa \
-            --repo "$DEPOT" --title "FRemote iPhone $APP_VERSION" \
+          reessayer gh release create "ios-$APP_BUILD" Fremote.ipa \
+            --repo "$DEPOT" --title "Fremote iPhone $APP_VERSION" \
             --notes "$NOTES" --target "${{ github.sha }}"
           BASE="https://github.com/$DEPOT/releases/download"
           mkdir -p maj
           cp ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png maj/icone.png || true
           python3 scripts/sidestore_source.py "$APP_VERSION" "$APP_BUILD" \
-            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(stat -f%z FRemote.ipa)" \
-            "$BASE/ios-$APP_BUILD/FRemote.ipa" "$BASE/ios-source/icone.png" > maj/source.json
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(stat -f%z Fremote.ipa)" \
+            "$BASE/ios-$APP_BUILD/Fremote.ipa" "$BASE/ios-source/icone.png" > maj/source.json
           gh release delete ios-source --repo "$DEPOT" --yes --cleanup-tag || true
           FICHIERS="maj/source.json"; [ -f maj/icone.png ] && FICHIERS="$FICHIERS maj/icone.png"
           reessayer gh release create ios-source $FICHIERS \
@@ -166,4 +166,4 @@ jobs:
           gh release list --repo "$DEPOT" --limit 100 --json tagName -q '.[].tagName' \
             | grep -E '^ios-[0-9]+$' | sort -t- -k2 -n -r | tail -n +6 \
             | xargs -I{} gh release delete {} --repo "$DEPOT" --yes --cleanup-tag || true
-          echo "- Publié : FRemote iPhone $APP_VERSION (ios-$APP_BUILD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Publié : Fremote iPhone $APP_VERSION (ios-$APP_BUILD)" >> "$GITHUB_STEP_SUMMARY"
