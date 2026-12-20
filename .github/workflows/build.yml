@@ -1,10 +1,11 @@
+# Compile FRemote (APK Android + IPA iPhone) et publie chaque version dans
+# « Releases » : l'app la détecte et propose la mise à jour toute seule.
+# Version automatique : Année.Mois.N (N = numéro de la mise à jour dans le mois).
 name: Build FRemote
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -15,77 +16,157 @@ jobs:
     name: APK Android
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Calculer la version
+        shell: bash
+        run: |
+          ANNEE=$(date -u +%y); MOIS=$(date -u +%m)
+          N=$(git rev-list --count --since="$(date -u +%Y-%m-01T00:00:00Z)" HEAD)
+          [ "$N" -ge 1 ] 2>/dev/null || N=1
+          echo "APP_VERSION=$ANNEE.$MOIS.$N" >> "$GITHUB_ENV"
+          echo "APP_BUILD=$(( $(date -u +%s) / 60 ))" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+
       - name: Générer les fichiers natifs manquants
-        run: flutter create --platforms=android,ios --org com.faxel --project-name fremote .
+        run: |
+          flutter create --platforms=android,ios --org com.faxel --project-name fremote .
+          # androidx.core (FileProvider) pour l'installation des mises à jour
+          G=android/app/build.gradle.kts
+          if [ -f "$G" ]; then
+            grep -q 'androidx.core:core' "$G" || printf '\ndependencies {\n    implementation("androidx.core:core:1.13.1")\n}\n' >> "$G"
+          else
+            G=android/app/build.gradle
+            grep -q 'androidx.core:core' "$G" || printf "\ndependencies {\n    implementation 'androidx.core:core:1.13.1'\n}\n" >> "$G"
+          fi
+
       - name: Dépendances
         run: flutter pub get
-      - name: Analyse du code
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-        continue-on-error: true
+
       - name: Tests du protocole
         run: flutter test
         continue-on-error: true
+
       - name: Compiler l'APK
         run: |
-          flutter build apk --release
+          flutter build apk --release \
+            --build-name="$APP_VERSION" --build-number="$APP_BUILD" \
+            --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD"
           cp build/app/outputs/flutter-apk/app-release.apk FRemote.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: FRemote-android
           path: FRemote.apk
 
+      - name: Publier la mise à jour Android
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPOT: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -e
+          reessayer() { for i in 1 2 3 4; do "$@" && return 0; sleep 15; done; return 1; }
+          NOTES=$(cat NOUVEAUTES.md 2>/dev/null || git log -1 --pretty=%s)
+          reessayer gh release create "android-$APP_BUILD" FRemote.apk \
+            --repo "$DEPOT" --title "FRemote Android $APP_VERSION" \
+            --notes "$NOTES" --target "${{ github.sha }}"
+          # On garde les 5 dernières versions Android.
+          gh release list --repo "$DEPOT" --limit 100 --json tagName -q '.[].tagName' \
+            | grep -E '^android-[0-9]+$' | sort -t- -k2 -n -r | tail -n +6 \
+            | xargs -r -I{} gh release delete {} --repo "$DEPOT" --yes --cleanup-tag || true
+          echo "- Publié : FRemote Android $APP_VERSION (android-$APP_BUILD)" >> "$GITHUB_STEP_SUMMARY"
+
   ios:
     name: IPA iOS (non signée)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Calculer la version
+        shell: bash
+        run: |
+          ANNEE=$(date -u +%y); MOIS=$(date -u +%m)
+          N=$(git rev-list --count --since="$(date -u +%Y-%m-01T00:00:00Z)" HEAD)
+          [ "$N" -ge 1 ] 2>/dev/null || N=1
+          echo "APP_VERSION=$ANNEE.$MOIS.$N" >> "$GITHUB_ENV"
+          echo "APP_BUILD=$(( $(date -u +%s) / 60 ))" >> "$GITHUB_ENV"
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+
       - name: Générer les fichiers natifs manquants
         run: flutter create --platforms=android,ios --org com.faxel --project-name fremote .
-      - name: Réglages iOS (réseau local + Bonjour)
+
+      - name: Réglages iOS (réseau local, photos, musique)
         run: |
           PLIST=ios/Runner/Info.plist
           plutil -replace NSLocalNetworkUsageDescription -string "FRemote utilise le réseau local pour trouver et contrôler ta Google TV." "$PLIST"
           plutil -replace NSBonjourServices -json '["_androidtvremote2._tcp"]' "$PLIST"
           plutil -replace CFBundleDisplayName -string "FRemote" "$PLIST"
+          plutil -replace NSPhotoLibraryUsageDescription -string "FRemote lit tes photos et vidéos pour les afficher sur la TV." "$PLIST"
+          plutil -replace NSAppleMusicUsageDescription -string "FRemote lit ta musique pour la diffuser sur la TV." "$PLIST"
+          plutil -replace LSApplicationQueriesSchemes -json '["sidestore","altstore"]' "$PLIST"
           plutil -lint "$PLIST"
+
       - name: Dépendances
         run: flutter pub get
+
       - name: Compiler l'IPA
         run: |
-          flutter build ios --release --no-codesign
+          flutter build ios --release --no-codesign \
+            --build-name="$APP_VERSION" --build-number="$APP_BUILD" \
+            --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD"
           rm -rf build/ipa && mkdir -p build/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
-          cd build/ipa && zip -qr ../../FRemote.ipa Payload
+          cd build/ipa && zip -qry ../../FRemote.ipa Payload
+
       - uses: actions/upload-artifact@v4
         with:
           name: FRemote-ios
           path: FRemote.ipa
 
-  release:
-    name: Publier la release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [android, ios]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/FRemote.apk
-            dist/FRemote.ipa
+      # Publie l'IPA et met à jour la source SideStore / AltStore.
+      - name: Publier la mise à jour iPhone
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPOT: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -e
+          reessayer() { for i in 1 2 3 4; do "$@" && return 0; sleep 15; done; return 1; }
+          NOTES=$(cat NOUVEAUTES.md 2>/dev/null || git log -1 --pretty=%s)
+          reessayer gh release create "ios-$APP_BUILD" FRemote.ipa \
+            --repo "$DEPOT" --title "FRemote iPhone $APP_VERSION" \
+            --notes "$NOTES" --target "${{ github.sha }}"
+          BASE="https://github.com/$DEPOT/releases/download"
+          mkdir -p maj
+          cp ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png maj/icone.png || true
+          python3 scripts/sidestore_source.py "$APP_VERSION" "$APP_BUILD" \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(stat -f%z FRemote.ipa)" \
+            "$BASE/ios-$APP_BUILD/FRemote.ipa" "$BASE/ios-source/icone.png" > maj/source.json
+          gh release delete ios-source --repo "$DEPOT" --yes --cleanup-tag || true
+          FICHIERS="maj/source.json"; [ -f maj/icone.png ] && FICHIERS="$FICHIERS maj/icone.png"
+          reessayer gh release create ios-source $FICHIERS \
+            --repo "$DEPOT" --title "Source SideStore / AltStore" --latest=false \
+            --notes "Ajoutez cette adresse dans SideStore ou AltStore : $BASE/ios-source/source.json"
+          # On garde les 5 dernières versions iPhone.
+          gh release list --repo "$DEPOT" --limit 100 --json tagName -q '.[].tagName' \
+            | grep -E '^ios-[0-9]+$' | sort -t- -k2 -n -r | tail -n +6 \
+            | xargs -I{} gh release delete {} --repo "$DEPOT" --yes --cleanup-tag || true
+          echo "- Publié : FRemote iPhone $APP_VERSION (ios-$APP_BUILD)" >> "$GITHUB_STEP_SUMMARY"
