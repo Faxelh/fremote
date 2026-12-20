@@ -61,6 +61,25 @@ class MainActivity : FlutterActivity() {
                         result.error("install", e.message, null)
                     }
                 }
+                "openCastSettings" -> {
+                    // Recopie d'écran : réglages « Caster » d'Android, sinon Google Home.
+                    val tries = listOf(
+                        Intent("android.settings.CAST_SETTINGS"),
+                        Intent("android.settings.WIFI_DISPLAY_SETTINGS"),
+                        packageManager.getLaunchIntentForPackage("com.google.android.apps.chromecast.app"),
+                    )
+                    var ok = false
+                    for (i in tries) {
+                        if (i == null) continue
+                        try {
+                            startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            ok = true
+                            break
+                        } catch (e: Exception) {
+                        }
+                    }
+                    result.success(ok)
+                }
                 else -> result.notImplemented()
             }
         }

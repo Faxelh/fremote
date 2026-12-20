@@ -184,6 +184,22 @@ class AdbService extends ChangeNotifier {
     }
   }
 
+  static const transferFolder = '/sdcard/Download/FRemote';
+
+  /// Transfert de fichiers vers la TV (dossier Téléchargements/FRemote).
+  Future<void> sendFiles(List<({File file, String name})> files,
+      {void Function(int index, double progress)? onProgress}) async {
+    if (!await connect()) throw AdbException(message ?? 'Non connecté');
+    await _conn!.shell('mkdir -p $transferFolder');
+    for (var i = 0; i < files.length; i++) {
+      final safe = files[i].name.replaceAll(RegExp(r'[^\w.\- ]'), '_');
+      final dest = '$transferFolder/$safe';
+      await _conn!.push(files[i].file, dest, onProgress: (p) => onProgress?.call(i, p));
+      await _conn!.shell(
+          'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$dest"');
+    }
+  }
+
   void disconnect() {
     _conn?.close();
     _conn = null;

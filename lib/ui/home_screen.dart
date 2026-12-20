@@ -11,6 +11,8 @@ import 'keyboard_sheet.dart';
 import 'pairing_dialog.dart';
 import 'remote_tab.dart';
 import 'touchpad_tab.dart';
+import 'history_screen.dart';
+import 'settings_screen.dart';
 import 'update_ui.dart';
 import 'widgets.dart';
 
@@ -31,7 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _kbSub = app.keyboardRequests.stream.listen((_) {
-      if (mounted) setState(() => _tab = 1);
+      if (mounted) setState(() => _tab = 2);
     });
     if (app.status == ConnStatus.noTv) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openDevices());
@@ -151,14 +153,29 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               PopupMenuButton<String>(
                 onSelected: (v) {
-                  if (v == 'tv') _openDevices();
-                  if (v == 'maj') {
-                    Navigator.push(context,
-                        MaterialPageRoute<void>(builder: (_) => const UpdateScreen()));
+                  Widget? page;
+                  switch (v) {
+                    case 'tv':
+                      _openDevices();
+                    case 'fav':
+                      page = const HistoryScreen(bookmarks: true);
+                    case 'hist':
+                      page = const HistoryScreen();
+                    case 'set':
+                      page = const SettingsScreen();
+                    case 'maj':
+                      page = const UpdateScreen();
+                  }
+                  if (page != null) {
+                    final p = page;
+                    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => p));
                   }
                 },
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'tv', child: Text('Mes TV')),
+                  PopupMenuItem(value: 'fav', child: Text('Favoris')),
+                  PopupMenuItem(value: 'hist', child: Text('Historique')),
+                  PopupMenuItem(value: 'set', child: Text('Réglages')),
                   PopupMenuItem(value: 'maj', child: Text('Mises à jour')),
                 ],
               ),
@@ -171,10 +188,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: IndexedStack(
                   index: _tab,
                   children: [
-                    RemoteTab(onKeyboard: () => setState(() => _tab = 1)),
+                    CastTab(onOpenRemote: () => setState(() => _tab = 1)),
+                    RemoteTab(onKeyboard: () => setState(() => _tab = 2)),
                     const AzertyTab(),
                     const TouchpadTab(),
-                    const CastTab(),
                     const AppsTab(),
                   ],
                 ),
@@ -186,10 +203,10 @@ class _HomeScreenState extends State<HomeScreen> {
             selectedIndex: _tab,
             onDestinationSelected: (i) => setState(() => _tab = i),
             destinations: const [
-              NavigationDestination(icon: Icon(Icons.settings_remote_outlined), label: 'Télécommande'),
+              NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Accueil'),
+              NavigationDestination(icon: Icon(Icons.settings_remote_outlined), label: 'Remote'),
               NavigationDestination(icon: Icon(Icons.keyboard_outlined), label: 'Clavier'),
               NavigationDestination(icon: Icon(Icons.touch_app_outlined), label: 'Pavé'),
-              NavigationDestination(icon: Icon(Icons.cast), label: 'Caster'),
               NavigationDestination(icon: Icon(Icons.apps), label: 'Apps'),
             ],
           ),

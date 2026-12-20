@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
+import '../services/voice_service.dart';
 import 'widgets.dart';
 
 class RemoteTab extends StatelessWidget {
@@ -40,7 +41,7 @@ class RemoteTab extends StatelessWidget {
           children: [
             TvButton(icon: Icons.arrow_back, label: 'Retour', onPressed: () => key(TvKey.back)),
             TvButton(icon: Icons.home_rounded, label: 'Accueil', onPressed: () => key(TvKey.home)),
-            TvButton(icon: Icons.mic_none, label: 'Assistant', onPressed: () => key(TvKey.assistant)),
+            const MicButton(),
           ],
         ),
         const SizedBox(height: 22),
@@ -174,6 +175,38 @@ class _NumberPad extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+/// Bouton Assistant : touche pour parler (la TV écoute), retouche pour finir.
+class MicButton extends StatelessWidget {
+  const MicButton({super.key, this.size = 60});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final voice = VoiceService.instance;
+    return ListenableBuilder(
+      listenable: voice,
+      builder: (context, _) {
+        final on = voice.listening;
+        return TvButton(
+          icon: on ? Icons.mic : Icons.mic_none,
+          label: on ? 'Je t\'écoute…' : voice.starting ? '…' : 'Assistant',
+          size: size,
+          color: on ? const Color(0xFF1E5BFF) : null,
+          iconColor: on ? Colors.white : null,
+          onPressed: () async {
+            await voice.toggle();
+            final err = voice.error;
+            if (err != null && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+            }
+          },
+        );
+      },
     );
   }
 }

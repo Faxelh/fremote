@@ -16,6 +16,9 @@ const _fKeyInject = 10;
 const _fImeKeyInject = 20;
 const _fImeBatchEdit = 21;
 const _fImeShowRequest = 22;
+const _fVoiceBegin = 30;
+const _fVoicePayload = 31;
+const _fVoiceEnd = 32;
 const _fStart = 40;
 const _fSetVolumeLevel = 50;
 const _fAppLink = 90;
@@ -27,8 +30,13 @@ class RemoteConnection {
     this.port = 6466,
   });
 
-  /// PING | KEY | IME | POWER | VOLUME | APP_LINK
-  static const features = 1 | 2 | 4 | 32 | 64 | 512;
+  /// PING | KEY | IME | VOICE | POWER | VOLUME | APP_LINK
+  static const features = 1 | 2 | 4 | 8 | 32 | 64 | 512;
+  static const _voiceFeature = 8;
+
+  /// Nom affiché par la TV pour ce téléphone.
+  String deviceName = 'FRemote';
+  Completer<int>? _voiceBegin;
 
   final String host;
   final int port;
@@ -95,7 +103,7 @@ class RemoteConnection {
       final supported = m.msg(_fConfigure)!.intOf(1);
       if (supported != 0) _activeFeatures = features & supported;
       final device = ProtoWriter()
-        ..string(1, 'FRemote')
+        ..string(1, deviceName)
         ..string(2, 'Faxel')
         ..int32(3, 1)
         ..string(4, '1')
@@ -134,6 +142,10 @@ class RemoteConnection {
         _hasFieldCounter = true;
       }
       onImeRequest?.call();
+    } else if (m.has(_fVoiceBegin)) {
+      final id = m.msg(_fVoiceBegin)!.intOf(1);
+      final c = _voiceBegin;
+      if (c != null && !c.isCompleted) c.complete(id);
     } else if (m.has(_fStart)) {
       isOn = m.msg(_fStart)!.intOf(1) == 1;
       onChanged?.call();
@@ -183,6 +195,40 @@ class RemoteConnection {
             ..int32(1, _imeCounter)
             ..int32(2, _fieldCounter)
             ..message(3, edit)));
+  }
+
+  bool get voiceSupported => (_activeFeatures & _voiceFeature) != 0;
+
+  /// Démarre une session vocale (Assistant) : la TV se met à écouter.
+  Future<int> startVoice() async {
+    if (!voiceSupported) throw StateError('voix non prise en charge');
+    final c = Completer<int>();
+    _voiceBegin = c;
+    sendKey(TvKey.search);
+    final id = await c.future.timeout(const Duration(seconds: 3));
+    _voiceBegin = null;
+    _send(ProtoWriter()..message(_fVoiceBegin, ProtoWriter()..int32(1, id)));
+    return id;
+  }
+
+  /// Audio PCM 16 bits, mono, 8 kHz.
+  void sendVoice(int sessionId, List<int> pcm) {
+    const maxChunk = 20 * 1024;
+    const minChunk = 8 * 1024;
+    for (var i = 0; i < pcm.length; i += maxChunk) {
+      var part = pcm.sublist(i, (i + maxChunk).clamp(0, pcm.length).toInt());
+      if (part.length < minChunk) part = [...part, ...List.filled(minChunk - part.length, 0)];
+      _send(ProtoWriter()
+        ..message(
+            _fVoicePayload,
+            ProtoWriter()
+              ..int32(1, sessionId)
+              ..bytes(2, part)));
+    }
+  }
+
+  void endVoice(int sessionId) {
+    _send(ProtoWriter()..message(_fVoiceEnd, ProtoWriter()..int32(1, sessionId)));
   }
 
   /// Ouvre une app via un lien (ex. https://www.youtube.com).

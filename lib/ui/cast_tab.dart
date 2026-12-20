@@ -1,14 +1,54 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../services/app_state.dart';
 import '../services/cast_service.dart';
 import 'apk_install.dart';
+import 'creative_screen.dart';
+import 'file_transfer_screen.dart';
+import 'help_screen.dart';
 import 'player_screen.dart';
 import 'tv_apps_screen.dart';
 
-/// Onglet « Caster » : lien, vidéos, musique, photos, APK, apps de la TV.
+/// Accueil : lien, recopie d'écran, télécommande, diffusion créative,
+/// transfert de fichiers, vidéos / musique / photos, APK, apps de la TV.
 class CastTab extends StatelessWidget {
-  const CastTab({super.key});
+  const CastTab({super.key, required this.onOpenRemote});
+
+  final VoidCallback onOpenRemote;
+
+  static const _system = MethodChannel('fremote/update');
+
+  Future<void> _mirror(BuildContext context) async {
+    if (Platform.isAndroid) {
+      final ok = await _system.invokeMethod<bool>('openCastSettings').catchError((Object _) => false);
+      if (ok == true) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Choisis ta TV dans la liste pour recopier l\'écran.')));
+        }
+        return;
+      }
+    }
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Recopier l\'écran'),
+        content: Text(Platform.isIOS
+            ? 'Apple ne permet pas aux apps de recopier l\'écran de l\'iPhone vers une Google TV '
+                '(la Google TV ne reçoit pas AirPlay). Utilise plutôt « Caster une vidéo / photo ».'
+            : 'Ouvre le panneau rapide du téléphone et touche « Caster » (ou « Diffuser »), '
+                'puis choisis ta TV. Tu peux aussi passer par l\'app Google Home.'),
+        actions: [
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        ],
+      ),
+    );
+  }
 
   static const _compat = DarwinOptions(
     assetRepresentationMode: DarwinAssetRepresentationMode.compatible,
@@ -93,6 +133,12 @@ class CastTab extends StatelessWidget {
       builder: (context, _) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
+          if (AppState.instance.active == null)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Text('Aucune TV : menu ⋮ › Mes TV pour en ajouter une.',
+                  style: TextStyle(color: Colors.white60)),
+            ),
           if (service.current != null)
             Card(
               color: Theme.of(context).colorScheme.primaryContainer,
@@ -107,18 +153,46 @@ class CastTab extends StatelessWidget {
             ),
           _BigCard(
             icon: Icons.link,
-            title: 'Caster un lien',
+            title: 'Caster depuis un lien',
             subtitle: 'YouTube, vidéo ou musique en ligne',
             colors: const [Color(0xFF3D7BFF), Color(0xFFFF7A6B)],
             onTap: () => _castUrl(context),
           ),
-          const SizedBox(height: 18),
-          const _Section('Fichiers du téléphone'),
+          const SizedBox(height: 12),
           Row(
             children: [
-              _Tile(icon: Icons.movie_outlined, label: 'Vidéos', onTap: () => _pick(context, MediaKind.video)),
-              _Tile(icon: Icons.music_note_outlined, label: 'Musique', onTap: () => _pick(context, MediaKind.audio)),
-              _Tile(icon: Icons.photo_outlined, label: 'Photos', onTap: () => _pick(context, MediaKind.photo)),
+              _Wide(icon: Icons.cast, color: const Color(0xFF4F8CFF), label: 'Recopier l\'écran',
+                  onTap: () => _mirror(context)),
+              _Wide(icon: Icons.settings_remote, color: const Color(0xFFFF7A50), label: 'Télécommande',
+                  onTap: onOpenRemote),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _Wide(
+                icon: Icons.auto_awesome,
+                color: const Color(0xFFE53935),
+                label: 'Diffusion créative',
+                onTap: () => Navigator.push(
+                    context, MaterialPageRoute<void>(builder: (_) => const CreativeScreen())),
+              ),
+              _Wide(
+                icon: Icons.drive_file_move_outline,
+                color: const Color(0xFF8E6CFF),
+                label: 'Transfert de fichiers',
+                onTap: () => Navigator.push(
+                    context, MaterialPageRoute<void>(builder: (_) => const FileTransferScreen())),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          const _Section('Caster des fichiers'),
+          Row(
+            children: [
+              _Tile(icon: Icons.movie_outlined, label: 'Vidéo', onTap: () => _pick(context, MediaKind.video)),
+              _Tile(icon: Icons.music_note_outlined, label: 'Audio', onTap: () => _pick(context, MediaKind.audio)),
+              _Tile(icon: Icons.photo_outlined, label: 'Photo', onTap: () => _pick(context, MediaKind.photo)),
             ],
           ),
           const SizedBox(height: 18),
@@ -139,10 +213,14 @@ class CastTab extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 18),
-          const Text(
-            'Le téléphone et la TV doivent être sur le même Wi‑Fi. '
-            'Garde FRemote ouvert pendant la lecture d\'un fichier du téléphone.',
-            style: TextStyle(fontSize: 12, color: Colors.white54),
+          const _Section('Centre d\'aide'),
+          _BigCard(
+            icon: Icons.menu_book,
+            title: 'Guide et questions fréquentes',
+            subtitle: 'Connexion, clavier, Assistant, APK…',
+            colors: const [Color(0xFF7986CB), Color(0xFFB39DDB)],
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
           ),
         ],
       ),
@@ -235,6 +313,48 @@ class _Tile extends StatelessWidget {
                   Icon(icon, size: 30, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(height: 8),
                   Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Wide extends StatelessWidget {
+  const _Wide({required this.icon, required this.color, required this.label, required this.onTap});
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Material(
+          color: const Color(0xFF1A1C22),
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: color),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(label, style: const TextStyle(fontSize: 13.5))),
                 ],
               ),
             ),

@@ -33,6 +33,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<bool>? _connecting;
 
   ConnStatus status = ConnStatus.noTv;
+
+  /// Nom de ce téléphone, affiché par la TV.
+  String deviceName = 'FRemote';
+
+  /// Clavier : true = touches (plus fiable), false = texte (IME).
+  bool keysMode = true;
   String? message;
 
   /// Émis quand la TV demande le clavier ou via un raccourci.
@@ -51,6 +57,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           .toList();
     }
     activeId = _prefs.getString('activeTv');
+    deviceName = _prefs.getString('deviceName') ?? 'FRemote';
+    keysMode = _prefs.getBool('keysMode') ?? true;
     if (active == null && tvs.isNotEmpty) activeId = tvs.first.id;
     final appsJson = _prefs.getString('apps');
     apps = appsJson == null
@@ -141,7 +149,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<PairingSession> beginPairing(TvDevice tv) async {
     final id = await identity();
-    final session = PairingSession(host: tv.host, port: pairingPort, identity: id);
+    final session = PairingSession(
+        host: tv.host, port: pairingPort, identity: id, clientName: deviceName);
     await session.start();
     return session;
   }
@@ -206,7 +215,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     // 2) Session sécurisée avec notre certificat
-    final c = RemoteConnection(host: tv.host, port: tv.port, identity: _identity!);
+    final c = RemoteConnection(host: tv.host, port: tv.port, identity: _identity!)
+      ..deviceName = deviceName;
     c.onChanged = notifyListeners;
     c.onImeRequest = () => keyboardRequests.add(null);
     c.onClosed = (e) {
@@ -247,6 +257,29 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> sendText(String text) async {
     if (!await connect()) return;
     _conn?.sendText(text);
+  }
+
+  /// Tape un caractère sur la TV : en touche si possible, sinon en texte.
+  Future<void> typeChar(String ch) async {
+    if (!await connect()) return;
+    final code = keysMode ? TvKey.forChar(ch) : null;
+    if (code != null) {
+      _conn?.sendKey(code);
+    } else {
+      _conn?.sendText(ch);
+    }
+  }
+
+  Future<void> setDeviceName(String name) async {
+    deviceName = name.trim().isEmpty ? 'FRemote' : name.trim();
+    await _prefs.setString('deviceName', deviceName);
+    notifyListeners();
+  }
+
+  Future<void> setKeysMode(bool v) async {
+    keysMode = v;
+    await _prefs.setBool('keysMode', v);
+    notifyListeners();
   }
 
   Future<void> launch(String link) async {

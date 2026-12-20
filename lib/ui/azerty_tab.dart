@@ -47,7 +47,7 @@ class _AzertyTabState extends State<AzertyTab> {
     HapticFeedback.selectionClick();
     final upper = _layer != _Layer.numbers && (_shift || _caps);
     final out = upper ? ch.toUpperCase() : ch;
-    app.sendText(out);
+    app.typeChar(out);
     setState(() {
       _typed += out;
       if (_shift && !_caps) _shift = false;

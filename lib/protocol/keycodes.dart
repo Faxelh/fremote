@@ -32,6 +32,21 @@ class TvKey {
   static const assistant = 219;
 
   static int digit(int d) => num0 + d;
+
+  static const _chars = {
+    ' ': 62, '.': 56, ',': 55, '-': 69, '=': 70, '[': 71, ']': 72,
+    '\\': 73, ';': 74, '\'': 75, '/': 76, '@': 77, '+': 81, '*': 17, '#': 18,
+  };
+
+  /// Touche Android équivalente à un caractère simple (minuscules, chiffres,
+  /// ponctuation courante), ou null s'il faut l'envoyer comme texte.
+  static int? forChar(String c) {
+    if (c.length != 1) return null;
+    final u = c.codeUnitAt(0);
+    if (u >= 0x61 && u <= 0x7a) return 29 + (u - 0x61); // a-z
+    if (u >= 0x30 && u <= 0x39) return 7 + (u - 0x30); // 0-9
+    return _chars[c];
+  }
 }
 
 /// Sens de la pression envoyée à la TV.

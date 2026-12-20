@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../protocol/cast.dart';
 import 'app_state.dart';
+import 'history_store.dart';
 import 'media_server.dart';
 
 enum MediaKind { video, audio, photo, url }
@@ -36,6 +37,8 @@ class CastService extends ChangeNotifier {
   bool busy = false;
   String? error;
   bool slideshow = false;
+  int slideSeconds = 6;
+  bool loop = false;
   DateTime _statusAt = DateTime.now();
 
   CastItem? get current => queue.isEmpty ? null : queue[index.clamp(0, queue.length - 1).toInt()];
@@ -89,12 +92,26 @@ class CastService extends ChangeNotifier {
     _statusAt = DateTime.now();
     notifyListeners();
     // Enchaîne automatiquement le morceau / la vidéo suivante.
-    if (state == 'IDLE' && s['idleReason'] == 'FINISHED' && wasPlaying) {
-      if (index < queue.length - 1 && current?.kind != MediaKind.photo) next();
+    if (state == 'IDLE' && s['idleReason'] == 'FINISHED' && wasPlaying &&
+        current?.kind != MediaKind.photo) {
+      if (index < queue.length - 1) {
+        next();
+      } else if (loop) {
+        playAt(0);
+      }
     }
   }
 
-  Future<void> castFiles(List<PlatformFile> files, MediaKind kind, {int start = 0}) async {
+  static MediaKind kindOf(String name) {
+    final m = mimeFor(name);
+    if (m.startsWith('audio')) return MediaKind.audio;
+    if (m.startsWith('image')) return MediaKind.photo;
+    return MediaKind.video;
+  }
+
+  /// [kind] null = deviné d'après chaque fichier (diaporama créatif).
+  Future<void> castFiles(List<PlatformFile> files, MediaKind? kind,
+      {int start = 0, bool autoSlides = false, int seconds = 6, bool repeat = false}) async {
     if (files.isEmpty) return;
     busy = true;
     error = null;
@@ -102,10 +119,17 @@ class CastService extends ChangeNotifier {
     try {
       final items = <CastItem>[];
       for (final f in files) {
-        items.add(CastItem(title: f.name, kind: kind, file: await localCopy(f)));
+        final k = kind ?? kindOf(f.name);
+        final local = await localCopy(f);
+        items.add(CastItem(title: f.name, kind: k, file: local));
+        unawaited(HistoryStore.instance.add(HistoryEntry(
+            title: f.name, kind: k.name, path: local.path, time: DateTime.now())));
       }
       queue = items;
       index = start;
+      loop = repeat;
+      slideSeconds = seconds;
+      _setSlideshow(autoSlides);
       await _playCurrent();
     } catch (e) {
       error = '$e';
@@ -120,6 +144,8 @@ class CastService extends ChangeNotifier {
   Future<bool> castUrl(String url) async {
     final u = url.trim();
     if (u.contains('youtube.com') || u.contains('youtu.be')) {
+      unawaited(HistoryStore.instance.add(
+          HistoryEntry(title: 'YouTube', kind: 'url', url: u, time: DateTime.now())));
       await AppState.instance.launch(u);
       return false;
     }
@@ -135,6 +161,8 @@ class CastService extends ChangeNotifier {
               ? MediaKind.photo
               : MediaKind.url;
       queue = [CastItem(title: name.isEmpty ? u : name, kind: kind, url: u)];
+      unawaited(HistoryStore.instance.add(HistoryEntry(
+          title: name.isEmpty ? u : name, kind: 'url', url: u, time: DateTime.now())));
       index = 0;
       await _playCurrent();
       return true;
@@ -237,18 +265,49 @@ class CastService extends ChangeNotifier {
   }
 
   void toggleSlideshow() {
-    slideshow = !slideshow;
-    _slideshow?.cancel();
-    if (slideshow) {
-      _slideshow = Timer.periodic(const Duration(seconds: 6), (_) {
-        if (index < queue.length - 1) {
-          next();
-        } else {
-          playAt(0);
-        }
-      });
-    }
+    _setSlideshow(!slideshow);
     notifyListeners();
+  }
+
+  int _elapsed = 0;
+
+  void _setSlideshow(bool on) {
+    slideshow = on;
+    _slideshow?.cancel();
+    _elapsed = 0;
+    if (!on) return;
+    _slideshow = Timer.periodic(const Duration(seconds: 1), (_) {
+      // Les vidéos passent à la suite toutes seules quand elles sont finies.
+      if (current?.kind != MediaKind.photo || busy) return;
+      _elapsed++;
+      if (_elapsed < slideSeconds) return;
+      _elapsed = 0;
+      if (index < queue.length - 1) {
+        next();
+      } else if (loop) {
+        playAt(0);
+      } else {
+        _slideshow?.cancel();
+        slideshow = false;
+        notifyListeners();
+      }
+    });
+  }
+
+  /// Rejoue une entrée de l'historique ou des favoris.
+  Future<bool> replay(HistoryEntry e) async {
+    if (e.url != null) return castUrl(e.url!);
+    final path = e.path;
+    if (path == null || !File(path).existsSync()) {
+      error = 'Fichier introuvable : choisis-le de nouveau.';
+      notifyListeners();
+      return false;
+    }
+    final kind = MediaKind.values.firstWhere((k) => k.name == e.kind, orElse: () => MediaKind.video);
+    queue = [CastItem(title: e.title, kind: kind, file: File(path))];
+    index = 0;
+    await _safePlay();
+    return true;
   }
 
   /// Arrête la diffusion et ferme le lecteur sur la TV.

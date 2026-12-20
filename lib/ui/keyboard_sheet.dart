@@ -29,7 +29,14 @@ class _KeyboardSheetState extends State<_KeyboardSheet> {
   Future<void> _send({bool thenEnter = false}) async {
     final text = _controller.text;
     if (text.isEmpty) return;
-    await app.sendText(text);
+    if (app.keysMode) {
+      for (final ch in text.characters) {
+        await app.typeChar(ch);
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
+    } else {
+      await app.sendText(text);
+    }
     if (thenEnter) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
       await app.sendKey(TvKey.enter);

@@ -1,7 +1,7 @@
 name: fremote
 description: "FRemote — télécommande Google TV pour iPhone et Android."
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.8.0
@@ -15,6 +15,7 @@ dependencies:
   quick_actions: ^1.1.0
   file_picker: ^13.0.0
   url_launcher: ^6.3.0
+  record: ^7.0.0
 
 dev_dependencies:
   flutter_test:
