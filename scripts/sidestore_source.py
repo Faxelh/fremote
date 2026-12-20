@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fabrique la source SideStore / AltStore (source.json) de FRemote.
+"""Fabrique la source SideStore / AltStore (source.json) de Fremote.
 
     python3 scripts/sidestore_source.py VERSION BUILD DATE TAILLE URL_IPA URL_ICONE > maj/source.json
 

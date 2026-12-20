@@ -7,16 +7,16 @@
     android:padding="6dp"
     android:background="@drawable/widget_bg">
 
-    <TextView android:id="@+id/w_power" style="@style/FRemoteWidgetButton"
+    <TextView android:id="@+id/w_power" style="@style/FremoteWidgetButton"
         android:text="⏻" android:textColor="#FF6B6B" />
-    <TextView android:id="@+id/w_vol_down" style="@style/FRemoteWidgetButton"
+    <TextView android:id="@+id/w_vol_down" style="@style/FremoteWidgetButton"
         android:text="−" />
-    <TextView android:id="@+id/w_mute" style="@style/FRemoteWidgetButton"
+    <TextView android:id="@+id/w_mute" style="@style/FremoteWidgetButton"
         android:text="🔇" />
-    <TextView android:id="@+id/w_vol_up" style="@style/FRemoteWidgetButton"
+    <TextView android:id="@+id/w_vol_up" style="@style/FremoteWidgetButton"
         android:text="+" />
-    <TextView android:id="@+id/w_play" style="@style/FRemoteWidgetButton"
+    <TextView android:id="@+id/w_play" style="@style/FremoteWidgetButton"
         android:text="⏯" />
-    <TextView android:id="@+id/w_keyboard" style="@style/FRemoteWidgetButton"
+    <TextView android:id="@+id/w_keyboard" style="@style/FremoteWidgetButton"
         android:text="⌨" />
 </LinearLayout>

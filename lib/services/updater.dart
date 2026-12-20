@@ -1,6 +1,6 @@
 // Mises à jour intégrées, comme Music : chaque compilation GitHub publie
 // l'APK (android-NUMÉRO) et l'IPA (ios-NUMÉRO) dans « Releases ».
-// FRemote compare ce numéro au sien et propose la nouvelle version.
+// Fremote compare ce numéro au sien et propose la nouvelle version.
 import 'dart:convert';
 import 'dart:io';
 
@@ -60,7 +60,7 @@ class Updater extends ChangeNotifier {
       final req = await client
           .getUrl(Uri.parse('https://api.github.com/repos/$repo/releases?per_page=20'));
       req.headers.set('Accept', 'application/vnd.github+json');
-      req.headers.set('User-Agent', 'FRemote');
+      req.headers.set('User-Agent', 'Fremote');
       final res = await req.close();
       if (res.statusCode != 200) throw HttpException('GitHub : ${res.statusCode}');
       final list = jsonDecode(await res.transform(utf8.decoder).join()) as List;
@@ -127,11 +127,11 @@ class Updater extends ChangeNotifier {
       final dir = Directory('$cache/maj');
       if (dir.existsSync()) dir.deleteSync(recursive: true);
       dir.createSync(recursive: true);
-      final file = File('${dir.path}/FRemote-${v.number}.apk');
+      final file = File('${dir.path}/Fremote-${v.number}.apk');
       final req = await client.getUrl(Uri.parse(v.url));
       req.followRedirects = true;
       req.maxRedirects = 8;
-      req.headers.set('User-Agent', 'FRemote');
+      req.headers.set('User-Agent', 'Fremote');
       final res = await req.close();
       if (res.statusCode != 200) throw HttpException('Téléchargement : ${res.statusCode}');
       final total = res.contentLength;
@@ -161,7 +161,7 @@ class Updater extends ChangeNotifier {
     }
   }
 
-  /// iPhone : ouvre SideStore / AltStore sur la source FRemote
+  /// iPhone : ouvre SideStore / AltStore sur la source Fremote
   /// (les mises à jour s'y font ensuite toutes seules).
   Future<bool> openInSideStore() async {
     final encoded = Uri.encodeComponent(sideStoreSource);

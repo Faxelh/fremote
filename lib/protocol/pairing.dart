@@ -69,7 +69,7 @@ class PairingSession {
     required this.host,
     required this.identity,
     this.port = 6467,
-    this.clientName = 'FRemote',
+    this.clientName = 'Fremote',
   });
 
   final String host;

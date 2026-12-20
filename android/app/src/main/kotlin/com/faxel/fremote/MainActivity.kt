@@ -17,7 +17,7 @@ class MainActivity : FlutterActivity() {
     private var adb: AdbBridge? = null
     private var system: MethodChannel? = null
 
-    /** Boutons de volume du téléphone → volume de la TV (si activé dans FRemote). */
+    /** Boutons de volume du téléphone → volume de la TV (si activé dans Fremote). */
     var volumeKeysToTv = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

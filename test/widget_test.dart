@@ -79,7 +79,7 @@ void main() {
   });
 
   test('certificat client : valide, signé et accepté par TLS', () {
-    final id = generateIdentity('FRemote');
+    final id = generateIdentity('Fremote');
     final der = fromPem(id.certPem);
     final key = rsaPublicKeyFromCertDer(der);
     expect(key.exponent, BigInt.from(65537));

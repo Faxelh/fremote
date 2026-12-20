@@ -205,7 +205,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             const Center(
-              child: Text('FRemote · par Faxel Kwadio',
+              child: Text('Fremote · par Faxel Kwadio',
                   style: TextStyle(color: Colors.white38, fontSize: 12)),
             ),
             const SizedBox(height: 24),

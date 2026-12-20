@@ -179,7 +179,7 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
             children: [
               const Icon(Icons.lock_outline, size: 48),
               const SizedBox(height: 12),
-              const Text('Autorise FRemote à accéder à tes photos, vidéos et musiques.',
+              const Text('Autorise Fremote à accéder à tes photos, vidéos et musiques.',
                   textAlign: TextAlign.center),
               const SizedBox(height: 12),
               FilledButton(

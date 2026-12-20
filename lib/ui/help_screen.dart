@@ -9,7 +9,7 @@ class HelpScreen extends StatelessWidget {
     (
       'Connecter ma Google TV',
       '1. Le téléphone et la TV doivent être sur le même Wi‑Fi.\n'
-          '2. Menu ⋮ › Mes TV : FRemote cherche les TV sur le Wi‑Fi (cela peut prendre 20 secondes). '
+          '2. Menu ⋮ › Mes TV : Fremote cherche les TV sur le Wi‑Fi (cela peut prendre 20 secondes). '
           'Sinon, ajoute-la avec son adresse IP (sur la TV : Paramètres › Réseau et Internet › ton Wi‑Fi).\n'
           '3. Tape le code à 6 caractères affiché sur la TV. C\'est fait une seule fois.'
     ),
@@ -27,7 +27,7 @@ class HelpScreen extends StatelessWidget {
     (
       'Caster des vidéos, musiques, photos',
       'Accueil › Vidéo / Audio / Photo : tous les fichiers du téléphone s\'affichent, coche ceux que tu veux puis Caster. '
-          'Garde FRemote ouvert pendant la lecture. Formats conseillés : MP4 (H.264), MP3, JPEG.'
+          'Garde Fremote ouvert pendant la lecture. Formats conseillés : MP4 (H.264), MP3, JPEG.'
     ),
     (
       'Caster un lien',
@@ -45,18 +45,18 @@ class HelpScreen extends StatelessWidget {
           '1. Paramètres › Système › À propos : clique 7 fois sur « Build ».\n'
           '2. Options pour les développeurs : active « Débogage USB » puis « Débogage sans fil ».\n'
           '3. Dans « Débogage sans fil », choisis « Associer l\'appareil avec un code d\'association ».\n'
-          '4. Dans FRemote (Apps de la TV) : « Associer avec un code », recopie l\'adresse, le port et le code.\n'
+          '4. Dans Fremote (Apps de la TV) : « Associer avec un code », recopie l\'adresse, le port et le code.\n'
           '5. Indique ensuite le port de connexion affiché sous « Adresse IP et port » (ex. 35449), puis Connecter.\n'
-          'Les fichiers transférés arrivent dans Téléchargements › FRemote.'
+          'Les fichiers transférés arrivent dans Téléchargements › Fremote.'
     ),
     (
       'Volume avec les boutons du téléphone',
-      'Sur Android, les boutons de volume du téléphone règlent le volume de la TV quand FRemote est ouvert '
+      'Sur Android, les boutons de volume du téléphone règlent le volume de la TV quand Fremote est ouvert '
           '(désactivable dans Réglages).'
     ),
     (
       'Mises à jour',
-      'FRemote vérifie chaque jour s\'il existe une nouvelle version (menu ⋮ › Réglages › Mises à jour). '
+      'Fremote vérifie chaque jour s\'il existe une nouvelle version (menu ⋮ › Réglages › Mises à jour). '
           'Android : installation directe. iPhone : SideStore / AltStore, ou IPA pour Sideloadly.'
     ),
   ];

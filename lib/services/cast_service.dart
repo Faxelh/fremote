@@ -2,7 +2,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 
 import '../protocol/cast.dart';
@@ -110,16 +109,6 @@ class CastService extends ChangeNotifier {
   }
 
   /// [kind] null = deviné d'après chaque fichier (diaporama créatif).
-  Future<void> castFiles(List<PlatformFile> files, MediaKind? kind,
-      {int start = 0, bool autoSlides = false, int seconds = 6, bool repeat = false}) async {
-    final list = <({File file, String name})>[];
-    for (final f in files) {
-      list.add((file: await localCopy(f), name: f.name));
-    }
-    await castMedia(list, kind,
-        start: start, autoSlides: autoSlides, seconds: seconds, repeat: repeat);
-  }
-
   Future<void> castMedia(List<({File file, String name})> files, MediaKind? kind,
       {int start = 0, bool autoSlides = false, int seconds = 6, bool repeat = false}) async {
     if (files.isEmpty) return;

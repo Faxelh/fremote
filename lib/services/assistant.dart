@@ -1,4 +1,4 @@
-// Assistant FRemote : le téléphone reconnaît la phrase (« ouvre Netflix »,
+// Assistant Fremote : le téléphone reconnaît la phrase (« ouvre Netflix »,
 // « ouvre YouTube et va sur la chaîne de H5 », « monte le volume »…)
 // puis envoie les bonnes commandes à la TV.
 import 'dart:async';
@@ -206,7 +206,7 @@ class AssistantService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Ouvre une app nommée dans la phrase (lanceur FRemote ou apps de la TV).
+  /// Ouvre une app nommée dans la phrase (lanceur Fremote ou apps de la TV).
   Future<String?> _openApp(String s) async {
     final app = AppState.instance;
     for (final a in app.apps) {

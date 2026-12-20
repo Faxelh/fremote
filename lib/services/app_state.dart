@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:quick_actions/quick_actions.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../protocol/identity.dart';
@@ -37,7 +36,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   ConnStatus status = ConnStatus.noTv;
 
   /// Nom de ce téléphone, affiché par la TV.
-  String deviceName = 'FRemote';
+  String deviceName = 'Fremote';
 
   /// Clavier : true = touches (plus fiable), false = texte (IME).
   bool keysMode = true;
@@ -53,42 +52,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool get connected => status == ConnStatus.connected && _conn != null;
   RemoteConnection? get connection => _conn;
 
-  /// Copie de secours (trousseau iPhone / stockage sécurisé Android) :
-  /// l'appairage et la liste des TV survivent à une réinstallation.
-  static const _vault = FlutterSecureStorage();
-
-  Future<String?> _vaultRead(String k) async {
-    try {
-      return await _vault.read(key: k);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _vaultWrite(String k, String v) async {
-    try {
-      await _vault.write(key: k, value: v);
-    } catch (_) {}
-  }
-
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
-    var tvJson = _prefs.getString('tvs');
-    if (tvJson == null) {
-      tvJson = await _vaultRead('tvs');
-      if (tvJson != null) await _prefs.setString('tvs', tvJson);
-    }
-    if (_prefs.getString('identity') == null) {
-      final saved = await _vaultRead('identity');
-      if (saved != null) await _prefs.setString('identity', saved);
-    }
+    final tvJson = _prefs.getString('tvs');
     if (tvJson != null) {
       tvs = (jsonDecode(tvJson) as List)
           .map((e) => TvDevice.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
     }
     activeId = _prefs.getString('activeTv');
-    deviceName = _prefs.getString('deviceName') ?? 'FRemote';
+    deviceName = _prefs.getString('deviceName') ?? 'Fremote';
     keysMode = _prefs.getBool('keysMode') ?? true;
     volumeKeys = _prefs.getBool('volumeKeys') ?? true;
     if (active == null && tvs.isNotEmpty) activeId = tvs.first.id;
@@ -102,7 +75,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (idJson != null) {
       _identity = ClientIdentity.fromJson(
           Map<String, dynamic>.from(jsonDecode(idJson) as Map));
-      unawaited(_vaultWrite('identity', idJson));
     }
     status = active == null ? ConnStatus.noTv : ConnStatus.idle;
     WidgetsBinding.instance.addObserver(this);
@@ -115,9 +87,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // ---------- Persistance ----------
 
   Future<void> _saveTvs() async {
-    final json = jsonEncode(tvs.map((t) => t.toJson()).toList());
-    await _prefs.setString('tvs', json);
-    unawaited(_vaultWrite('tvs', json));
+    await _prefs.setString('tvs', jsonEncode(tvs.map((t) => t.toJson()).toList()));
     if (activeId != null) await _prefs.setString('activeTv', activeId!);
   }
 
@@ -127,11 +97,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<ClientIdentity> identity() async {
     final existing = _identity;
     if (existing != null) return existing;
-    final created = await compute(generateIdentity, 'FRemote');
+    final created = await compute(generateIdentity, 'Fremote');
     _identity = created;
-    final json = jsonEncode(created.toJson());
-    await _prefs.setString('identity', json);
-    unawaited(_vaultWrite('identity', json));
+    await _prefs.setString('identity', jsonEncode(created.toJson()));
     return created;
   }
 
@@ -348,7 +316,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> setDeviceName(String name) async {
-    deviceName = name.trim().isEmpty ? 'FRemote' : name.trim();
+    deviceName = name.trim().isEmpty ? 'Fremote' : name.trim();
     await _prefs.setString('deviceName', deviceName);
     notifyListeners();
   }

@@ -30,12 +30,12 @@ class RemoteConnection {
     this.port = 6466,
   });
 
-  /// PING | KEY | IME | POWER | VOLUME | APP_LINK (la voix passe par l'Assistant FRemote)
+  /// PING | KEY | IME | POWER | VOLUME | APP_LINK (la voix passe par l'Assistant Fremote)
   static const features = 1 | 2 | 4 | 32 | 64 | 512;
   static const _voiceFeature = 8;
 
   /// Nom affiché par la TV pour ce téléphone.
-  String deviceName = 'FRemote';
+  String deviceName = 'Fremote';
   Completer<int>? _voiceBegin;
 
   final String host;

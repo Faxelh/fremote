@@ -1,5 +1,5 @@
 #!/bin/bash
-# Ajoute aux fichiers Gradle générés par `flutter create` ce dont FRemote a besoin.
+# Ajoute aux fichiers Gradle générés par `flutter create` ce dont Fremote a besoin.
 set -e
 APP=android/app/build.gradle.kts
 ROOT=android/build.gradle.kts

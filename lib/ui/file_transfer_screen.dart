@@ -7,7 +7,7 @@ import 'media_browser.dart';
 import 'tv_apps_screen.dart';
 
 /// Transfert de fichiers : on coche fichiers, vidéos, images ou musiques
-/// puis on les envoie sur la TV (Téléchargements › FRemote).
+/// puis on les envoie sur la TV (Téléchargements › Fremote).
 Future<void> openFileTransfer(BuildContext context) async {
   final picked = await openMediaBrowser(
     context,
@@ -66,7 +66,7 @@ class _SendDialogState extends State<_SendDialog> {
         },
       );
       _ok = true;
-      _result = trf('{n} fichier(s) envoyé(s) dans Téléchargements › FRemote sur la TV ✅',
+      _result = trf('{n} fichier(s) envoyé(s) dans Téléchargements › Fremote sur la TV ✅',
           {'n': '${widget.files.length}'});
     } catch (e) {
       _result = '${tr('Échec')} : $e';

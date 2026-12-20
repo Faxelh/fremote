@@ -367,9 +367,9 @@ class AdbService extends ChangeNotifier {
     }
   }
 
-  static const transferFolder = '/sdcard/Download/FRemote';
+  static const transferFolder = '/sdcard/Download/Fremote';
 
-  /// Transfert de fichiers vers la TV (dossier Téléchargements/FRemote).
+  /// Transfert de fichiers vers la TV (dossier Téléchargements/Fremote).
   Future<void> sendFiles(List<({File file, String name})> files,
       {void Function(int index, double progress)? onProgress}) async {
     if (!await connect()) throw AdbException(message ?? 'Non connecté');

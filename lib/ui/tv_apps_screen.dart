@@ -205,7 +205,7 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
           )
         else ...[
           const Text(
-            'Pour installer des APK, transférer des fichiers et gérer les apps, FRemote utilise le débogage ADB de la TV. À faire une seule fois :',
+            'Pour installer des APK, transférer des fichiers et gérer les apps, Fremote utilise le débogage ADB de la TV. À faire une seule fois :',
           ),
           const SizedBox(height: 12),
           const _Step(1, 'Sur la TV : Paramètres › Système › À propos, clique 7 fois sur « Build ».'),

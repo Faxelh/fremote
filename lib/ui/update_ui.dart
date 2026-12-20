@@ -37,7 +37,7 @@ class _UpdateDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('FRemote ${version.version}',
+              Text('Fremote ${version.version}',
                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
               Text('Version actuelle : ${Updater.currentVersion}',
                   style: const TextStyle(fontSize: 12, color: Colors.white60)),
@@ -101,7 +101,7 @@ class _UpdateDialog extends StatelessWidget {
                         if (!started && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                               content: Text(
-                                  'Autorise FRemote à installer des applis, puis appuie de nouveau sur Installer.')));
+                                  'Autorise Fremote à installer des applis, puis appuie de nouveau sur Installer.')));
                         }
                       } catch (e) {
                         if (context.mounted) {
@@ -134,7 +134,7 @@ class UpdateScreen extends StatelessWidget {
           children: [
             const Icon(Icons.system_update, size: 56),
             const SizedBox(height: 12),
-            Text('FRemote ${Updater.currentVersion}',
+            Text('Fremote ${Updater.currentVersion}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             if (Updater.currentBuild > 0)

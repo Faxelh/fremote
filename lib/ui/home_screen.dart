@@ -121,7 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(tv?.name ?? 'FRemote',
+                          Text(tv?.name ?? 'Fremote',
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                           if (conn != null && conn.currentApp.isNotEmpty)

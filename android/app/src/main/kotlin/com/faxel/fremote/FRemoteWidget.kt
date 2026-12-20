@@ -9,10 +9,10 @@ import android.net.Uri
 import android.widget.RemoteViews
 
 /**
- * Widget d'écran d'accueil : chaque bouton ouvre FRemote, qui envoie
+ * Widget d'écran d'accueil : chaque bouton ouvre Fremote, qui envoie
  * aussitôt la commande à la TV.
  */
-class FRemoteWidget : AppWidgetProvider() {
+class FremoteWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         for (id in ids) {

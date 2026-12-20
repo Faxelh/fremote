@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Connexion ADB gérée par libadb-android : ADB classique (5555) et débogage sans fil (TLS + appairage). */
-class FRemoteAdbManager(certPem: String, keyPem: String, private val name: String) : AbsAdbConnectionManager() {
+class FremoteAdbManager(certPem: String, keyPem: String, private val name: String) : AbsAdbConnectionManager() {
     private val key: PrivateKey
     private val cert: Certificate
 
@@ -49,7 +49,7 @@ class AdbBridge(messenger: BinaryMessenger) {
     private val timer = Executors.newScheduledThreadPool(1)
     private var connectedTo: String? = null
     private val main = Handler(Looper.getMainLooper())
-    private var manager: FRemoteAdbManager? = null
+    private var manager: FremoteAdbManager? = null
 
     init {
         channel.setMethodCallHandler { call, result -> handle(call, result) }
@@ -59,13 +59,13 @@ class AdbBridge(messenger: BinaryMessenger) {
     private fun fail(result: MethodChannel.Result, e: Throwable) =
         main.post { result.error("adb", e.message ?: e.javaClass.simpleName, e.javaClass.simpleName) }
 
-    private fun manager(call: MethodCall): FRemoteAdbManager {
+    private fun manager(call: MethodCall): FremoteAdbManager {
         val m = manager
         if (m != null) return m
-        val created = FRemoteAdbManager(
+        val created = FremoteAdbManager(
             call.argument<String>("cert")!!,
             call.argument<String>("key")!!,
-            call.argument<String>("name") ?: "FRemote",
+            call.argument<String>("name") ?: "Fremote",
         )
         manager = created
         return created
@@ -166,7 +166,7 @@ class AdbBridge(messenger: BinaryMessenger) {
     }
 
     /** Copie un fichier sur la TV avec le protocole « sync ». */
-    private fun push(m: FRemoteAdbManager, local: String, remote: String, id: Int) {
+    private fun push(m: FremoteAdbManager, local: String, remote: String, id: Int) {
         val file = File(local)
         val total = file.length().coerceAtLeast(1)
         val stream = m.openStream("sync:")

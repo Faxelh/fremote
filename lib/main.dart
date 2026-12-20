@@ -11,11 +11,11 @@ Future<void> main() async {
   await LocaleService.instance.load();
   await AppearanceService.instance.load();
   await AppState.instance.init();
-  runApp(const FRemoteApp());
+  runApp(const FremoteApp());
 }
 
-class FRemoteApp extends StatelessWidget {
-  const FRemoteApp({super.key});
+class FremoteApp extends StatelessWidget {
+  const FremoteApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +23,7 @@ class FRemoteApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: look,
       builder: (context, _) => MaterialApp(
-        title: 'FRemote',
+        title: 'Fremote',
         debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.dark,
         darkTheme: look.theme(),
