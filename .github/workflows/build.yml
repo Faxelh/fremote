@@ -6,6 +6,11 @@ name: Build FRemote
 on:
   push:
     branches: [main]
+    # Un zip déposé est d'abord déballé par « Déballer le zip », qui lance
+    # ensuite cette compilation : on évite ainsi une compilation en double.
+    paths-ignore:
+      - '*.zip'
+      - '**/*.zip'
   workflow_dispatch:
 
 permissions:
