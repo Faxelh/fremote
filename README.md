@@ -2,7 +2,7 @@
 
 Télécommande **Google TV / Android TV** pour **iPhone et Android**, écrite en Flutter par Faxel Kwadio.
 
-Fremote parle le même protocole que l'app officielle Google TV (*Android TV Remote v2*) : il n'y a jamais rien à installer sur la télé.
+Fremote parle le même protocole que l'app officielle Google TV (*Android TV Remote v2*). Aucune app à installer sur la télé — mais selon ce que tu veux en faire, deux réglages de la TV sont à activer.
 
 Fremote se sépare en deux moitiés, et il vaut mieux le savoir avant de commencer :
 
