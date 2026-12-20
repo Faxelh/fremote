@@ -1,8 +1,13 @@
-name: Dézipper FRemote.zip
+# Mises à jour en un geste : déposez FRemote.zip à la racine du dépôt
+# (Add file › Upload files). Ce workflow le décompresse, enregistre les fichiers,
+# supprime le zip, puis lance la compilation iPhone + Android (build.yml).
+name: Déballer le zip
 
 on:
   push:
-    paths: ['**.zip']
+    branches: [main]
+    paths:
+      - "*.zip"
   workflow_dispatch:
 
 permissions:
@@ -10,43 +15,36 @@ permissions:
   actions: write
 
 jobs:
-  unzip:
+  deballer:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
+      - uses: actions/checkout@v5
 
-      - name: Extraire le zip à la racine du dépôt
+      - name: Décompresser et remplacer les fichiers
+        shell: bash
         run: |
-          ZIP=$(git ls-files '*.zip' | head -n1)
-          if [ -z "$ZIP" ]; then echo "Aucun .zip trouvé"; exit 0; fi
+          set -e
+          ZIP=$(ls -t *.zip 2>/dev/null | head -n 1)
+          if [ -z "$ZIP" ]; then echo "Aucun zip à la racine."; exit 0; fi
           echo "Zip trouvé : $ZIP"
-          rm -rf /tmp/x && mkdir -p /tmp/x
-          unzip -q "$ZIP" -d /tmp/x
-          SRC=/tmp/x
-          if [ "$(ls -A /tmp/x | wc -l)" -eq 1 ] && [ -d "/tmp/x/$(ls -A /tmp/x)" ]; then
-            SRC="/tmp/x/$(ls -A /tmp/x)"
+          rm -rf /tmp/zip && mkdir -p /tmp/zip && unzip -q -o "$ZIP" -d /tmp/zip
+          SRC=/tmp/zip
+          # Zip avec un dossier en plus (ex. fremote/) : on prend son contenu.
+          if [ "$(ls -A $SRC | wc -l)" = "1" ] && [ -d "$SRC/$(ls -A $SRC)" ] && [ ! -d "$SRC/lib" ] && [ ! -f "$SRC/pubspec.yaml" ]; then
+            SRC="$SRC/$(ls -A $SRC)"
           fi
-          # GitHub interdit au bot de modifier .github/workflows : on l'ignore
-          rsync -a --exclude '.github' "$SRC"/ ./
-          git rm -q "$ZIP"
-
-      - name: Enregistrer les fichiers (commit)
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # GitHub interdit aux workflows de modifier les workflows : le dossier .github est ignoré.
+          rsync -a --exclude ".git" --exclude ".github" "$SRC"/ ./
+          git rm -q --cached *.zip 2>/dev/null || true
+          rm -f *.zip
+          git config user.name "fremote-bot"
+          git config user.email "fremote-bot@users.noreply.github.com"
           git add -A
-          git commit -m "Extraction de FRemote.zip" || echo "Rien à enregistrer"
-          git push origin HEAD:${{ github.ref_name }}
+          if git diff --cached --quiet; then echo "Rien de nouveau."; else git commit -q -m "Mise à jour depuis $ZIP"; fi
+          git push
 
-      - name: Lancer la compilation
+      - name: Lancer la compilation iPhone et Android
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -f .github/workflows/build.yml ]; then
-            gh workflow run build.yml --ref "${{ github.ref_name }}" \
-              || echo "Lance « Build FRemote » à la main dans l'onglet Actions."
-          else
-            echo "build.yml absent : crée .github/workflows/build.yml puis relance."
-          fi
+          gh workflow run build.yml --ref main || true
