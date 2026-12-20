@@ -13,6 +13,7 @@ import 'help_screen.dart';
 import 'i18n_text.dart';
 import 'media_browser.dart';
 import 'player_screen.dart';
+import 'send_link_screen.dart';
 import 'tv_apps_screen.dart';
 import 'palette.dart';
 
@@ -183,8 +184,12 @@ class CastTab extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              _Wide(icon: Icons.cast, color: const Color(0xFF4F8CFF), label: 'Recopier l\'écran',
-                  onTap: () => _mirror(context)),
+              _Wide(
+                  icon: Icons.send_to_mobile,
+                  color: const Color(0xFF4F8CFF),
+                  label: 'Envoyer à la TV',
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute<void>(builder: (_) => const SendLinkScreen()))),
               _Wide(icon: Icons.settings_remote, color: const Color(0xFFFF7A50), label: 'Télécommande',
                   onTap: onOpenRemote),
             ],
@@ -207,6 +212,26 @@ class CastTab extends StatelessWidget {
               ),
             ],
           ),
+          if (!Platform.isIOS) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _Wide(
+                  icon: Icons.cast_connected,
+                  color: const Color(0xFF2EA86A),
+                  label: 'Recopier l\'écran',
+                  onTap: () => _mirror(context),
+                ),
+                _Wide(
+                  icon: Icons.help_outline,
+                  color: const Color(0xFF6C7A8E),
+                  label: 'Centre d\'aide',
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 18),
           const _Section('Caster des fichiers'),
           Row(

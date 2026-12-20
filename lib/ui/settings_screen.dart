@@ -224,12 +224,14 @@ class SettingsScreen extends StatelessWidget {
               onChanged: app.setVolumeKeys,
             ),
             if (Platform.isIOS)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(72, 0, 16, 8),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
                 child: Text(
-                  'Sur iPhone, Fremote règle le volume du téléphone à mi-course pour détecter les appuis. '
-                  'Il est remis comme avant quand tu quittes l\'app.',
-                  style: TextStyle(fontSize: 12),
+                  app.volumeKeys && app.active != null
+                      ? 'Surveillance active. iOS ne donne pas les touches aux apps : Fremote suit le volume du téléphone, '
+                          'qu\'il peut ramener à mi-course pour garder de la marge. Il est remis comme avant quand tu quittes l\'app.'
+                      : 'En veille : choisis une TV pour que les boutons de volume agissent sur elle.',
+                  style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
                 ),
               ),
             const Divider(),

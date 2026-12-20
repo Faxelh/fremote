@@ -349,6 +349,13 @@ class AdbService extends ChangeNotifier {
 
   Future<void> forceStop(TvAppInfo app) => _shell('am force-stop ${app.package}');
 
+  /// Ouvre un lien sur la TV (solution de repli quand la télécommande n'est
+  /// pas connectée mais que l'ADB l'est).
+  Future<void> openUrl(String url) =>
+      _shell('am start -a android.intent.action.VIEW -d ${_quote(url)}');
+
+  static String _quote(String v) => "'${v.replaceAll("'", "'\\''")}'";
+
   Future<bool> uninstall(TvAppInfo app) async {
     final out = await _shell('pm uninstall ${app.package}');
     final ok = out.contains('Success');

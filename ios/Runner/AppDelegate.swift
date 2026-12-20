@@ -12,7 +12,11 @@ final class VolumeKeys: NSObject {
   private var volumeView: MPVolumeView?
   private var observation: NSKeyValueObservation?
   private let session = AVAudioSession.sharedInstance()
-  private let baseline: Float = 0.5
+
+  /// Dernier volume réellement constaté : le sens de l'appui s'en déduit.
+  /// On ne suppose jamais que le recentrage a fonctionné — sur certaines
+  /// versions d'iOS il est ignoré — donc on relit toujours la vraie valeur.
+  private var last: Float = 0.5
   private var suppressUntil = Date.distantPast
   private var savedVolume: Float?
 
@@ -35,43 +39,55 @@ final class VolumeKeys: NSObject {
     volumeView = view
 
     savedVolume = session.outputVolume
-    suppressUntil = Date().addingTimeInterval(0.6)
-    setSystemVolume(baseline)
+    last = session.outputVolume
+    active = true
 
     observation = session.observe(\.outputVolume, options: [.new]) { [weak self] _, change in
       guard let self = self, let value = change.newValue else { return }
       if Date() < self.suppressUntil { return }
-      let delta = value - self.baseline
+      let delta = value - self.last
       if abs(delta) < 0.005 { return }
+      self.last = value
       self.onKey?(delta > 0 ? "up" : "down")
-      self.suppressUntil = Date().addingTimeInterval(0.35)
-      self.setSystemVolume(self.baseline)
+      // Près des extrêmes il n'y a plus de marge pour détecter l'appui
+      // suivant : on revient au milieu, puis on relit la vraie valeur.
+      if value > 0.92 || value < 0.08 {
+        self.recentre(to: 0.5)
+      }
     }
-    active = true
+
+    // Marge de manœuvre dès le départ, dans les deux sens.
+    if savedVolume! > 0.9 || savedVolume! < 0.1 { recentre(to: 0.5) }
   }
 
   func stop() {
     guard active else { return }
+    active = false
     observation?.invalidate()
     observation = nil
-    if let saved = savedVolume {
-      suppressUntil = Date().addingTimeInterval(0.6)
-      setSystemVolume(saved)
-    }
+    if let saved = savedVolume { recentre(to: saved) }
     let view = volumeView
     volumeView = nil
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
       view?.removeFromSuperview()
       try? self.session.setActive(false, options: [.notifyOthersOnDeactivation])
     }
-    active = false
   }
 
-  private func setSystemVolume(_ value: Float) {
-    guard let slider = volumeView?.subviews.compactMap({ $0 as? UISlider }).first else { return }
+  /// Change le volume du téléphone sans faire apparaître le bandeau d'iOS,
+  /// puis resynchronise la référence sur ce qui s'est vraiment passé.
+  private func recentre(to value: Float) {
+    suppressUntil = Date().addingTimeInterval(0.8)
+    guard let slider = volumeView?.subviews.compactMap({ $0 as? UISlider }).first else {
+      suppressUntil = Date.distantPast
+      return
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
       slider.value = value
       slider.sendActions(for: .valueChanged)
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+      self.last = self.session.outputVolume
     }
   }
 }

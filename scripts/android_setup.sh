@@ -1,6 +1,19 @@
 #!/bin/bash
 # Ajoute aux fichiers Gradle générés par `flutter create` ce dont Fremote a besoin.
 set -e
+
+# Fichiers d'anciennes versions renommés depuis. Le robot « Déballer le zip »
+# copie les fichiers du zip mais ne supprime jamais les anciens : sans ce
+# ménage, FRemoteWidget.kt et FremoteWidget.kt déclarent la même classe et
+# Kotlin refuse de compiler (« Redeclaration »).
+KOTLIN=android/app/src/main/kotlin/com/faxel/fremote
+for VIEUX in "$KOTLIN/FRemoteWidget.kt"; do
+  if [ -f "$VIEUX" ]; then
+    echo "Suppression du fichier obsolète : $VIEUX"
+    rm -f "$VIEUX"
+  fi
+done
+
 APP=android/app/build.gradle.kts
 ROOT=android/build.gradle.kts
 

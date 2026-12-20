@@ -1,4 +1,12 @@
+Fremote 1.7.1
+- Nouveau : « Envoyer à la TV » — colle un lien (YouTube, Netflix, Prime, Disney+, Twitch…) ou tape une recherche, la TV ouvre la bonne app
+- Le texte du téléphone peut être écrit directement dans le champ de la TV
+- iPhone : détection des boutons de volume plus fiable (le sens suit le volume réel)
+- Compilation : suppression automatique des fichiers d'anciennes versions
+
 Fremote 1.7.0
+- Thème clair : les vignettes, touches et champs suivent enfin le thème
+- La version affichée suit ce fichier (1.7.0) au lieu de la date
 - iPhone : les boutons de volume pilotent enfin la TV
 - Compilation : réessai automatique quand Maven répond « trop de requêtes »
 - Apps de la TV et installation d'APK : fin de l'erreur « connect() must be called first » (une seule opération ADB à la fois + reconnexion automatique)
