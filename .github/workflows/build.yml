@@ -67,14 +67,26 @@ jobs:
 
       - name: Compiler l'APK
         run: |
-          # Maven renvoie parfois « 429 Too Many Requests » : on réessaie.
+          # Maven renvoie parfois « 429 Too Many Requests » : on réessaie, mais
+          # seulement si l'échec vient du réseau. Une erreur de code échoue tout
+          # de suite, au lieu de faire attendre deux minutes pour rien.
+          RESEAU='429|Too Many Requests|Could not GET|Could not HEAD|Read timed out|Connection reset|Network is unreachable'
           for essai in 1 2 3; do
+            set +e
             flutter build apk --release \
               --build-name="$APP_VERSION" --build-number="$APP_BUILD" \
-              --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD" && break
-            echo "Essai $essai échoué, nouvelle tentative dans 60 s…"
+              --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD" 2>&1 | tee build.log
+            CODE=${PIPESTATUS[0]}
+            set -e
+            [ "$CODE" -eq 0 ] && break
+            if ! grep -qE "$RESEAU" build.log; then
+              echo "::error::Échec de compilation : ce n'est pas un problème réseau."
+              exit 1
+            fi
+            echo "Essai $essai : Maven injoignable, nouvelle tentative dans 60 s…"
             sleep 60
           done
+          [ "$CODE" -eq 0 ] || exit 1
           cp build/app/outputs/flutter-apk/app-release.apk Fremote.apk
 
       - uses: actions/upload-artifact@v4
@@ -135,13 +147,24 @@ jobs:
 
       - name: Compiler l'IPA
         run: |
+          # On réessaie seulement si l'échec vient du réseau (CocoaPods, Maven).
+          RESEAU='429|Too Many Requests|Could not GET|Read timed out|Connection reset|Network is unreachable|Could not connect to the server'
           for essai in 1 2 3; do
+            set +e
             flutter build ios --release --no-codesign \
               --build-name="$APP_VERSION" --build-number="$APP_BUILD" \
-              --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD" && break
-            echo "Essai $essai échoué, nouvelle tentative dans 60 s…"
+              --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD" 2>&1 | tee build.log
+            CODE=${PIPESTATUS[0]}
+            set -e
+            [ "$CODE" -eq 0 ] && break
+            if ! grep -qE "$RESEAU" build.log; then
+              echo "::error::Échec de compilation : ce n'est pas un problème réseau."
+              exit 1
+            fi
+            echo "Essai $essai : serveur injoignable, nouvelle tentative dans 60 s…"
             sleep 60
           done
+          [ "$CODE" -eq 0 ] || exit 1
           rm -rf build/ipa && mkdir -p build/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
           cd build/ipa && zip -qry ../../Fremote.ipa Payload
