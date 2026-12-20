@@ -70,7 +70,7 @@ class _TouchpadTabState extends State<TouchpadTab> {
                   gradient:  LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [AppColors.pad1, AppColors.pad2],
+                    colors: [AppColors.pad1(context), AppColors.pad2(context)],
                   ),
                   border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.4)),
                 ),

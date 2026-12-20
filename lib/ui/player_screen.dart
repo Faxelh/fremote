@@ -111,7 +111,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [scheme.primaryContainer, AppColors.card],
+                      colors: [scheme.primaryContainer, AppColors.card(context)],
                     ),
                   ),
                   child: Center(
@@ -132,7 +132,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text('${cast.index + 1} / ${cast.queue.length}',
                       textAlign: TextAlign.center,
-                      style:  TextStyle(color: AppColors.muted)),
+                      style:  TextStyle(color: AppColors.muted(context))),
                 ),
               if (cast.error != null)
                 Padding(

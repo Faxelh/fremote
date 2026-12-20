@@ -135,14 +135,14 @@ class _PhoneKeyboardState extends State<PhoneKeyboard> {
         Row(
           children: [
             Icon(imeActive ? Icons.link : Icons.link_off,
-                size: 16, color: imeActive ? Colors.greenAccent : AppColors.faint),
+                size: 16, color: imeActive ? Colors.greenAccent : AppColors.faint(context)),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 imeActive
                     ? (label.isNotEmpty ? label : 'Champ de la TV synchronisé')
                     : 'Sélectionne un champ de saisie sur la TV',
-                style:  TextStyle(fontSize: 12, color: AppColors.muted),
+                style:  TextStyle(fontSize: 12, color: AppColors.muted(context)),
               ),
             ),
           ],
@@ -205,7 +205,7 @@ class _PhoneKeyboardState extends State<PhoneKeyboard> {
          Text(
           'Astuce : le texte du champ de la TV s\'affiche ici quand la TV le partage. '
           'Si rien ne s\'écrit, essaie le mode de clavier dans Réglages.',
-          style: TextStyle(fontSize: 12, color: AppColors.faint),
+          style: TextStyle(fontSize: 12, color: AppColors.faint(context)),
         ),
       ],
     );
@@ -226,7 +226,7 @@ class _Action extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3),
         child: Material(
-          color: primary ? scheme.primaryContainer : AppColors.key,
+          color: primary ? scheme.primaryContainer : AppColors.key(context),
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),

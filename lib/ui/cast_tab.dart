@@ -58,7 +58,7 @@ class CastTab extends StatelessWidget {
               const SizedBox(height: 8),
                Text(
                 'Astuce : sur Xiaomi, la vignette « Caster » est aussi dans le centre de contrôle (glisser depuis le haut).',
-                style: TextStyle(fontSize: 12, color: AppColors.muted),
+                style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -159,7 +159,7 @@ class CastTab extends StatelessWidget {
              Padding(
               padding: EdgeInsets.only(bottom: 10),
               child: Text('Aucune TV : menu ⋮ › Mes TV pour en ajouter une.',
-                  style: TextStyle(color: AppColors.muted)),
+                  style: TextStyle(color: AppColors.muted(context))),
             ),
           if (service.current != null)
             Card(
@@ -321,7 +321,7 @@ class _Tile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Material(
-          color: AppColors.card,
+          color: AppColors.card(context),
           borderRadius: BorderRadius.circular(18),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
@@ -363,7 +363,7 @@ class _Wide extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Material(
-          color: AppColors.card,
+          color: AppColors.card(context),
           borderRadius: BorderRadius.circular(18),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),

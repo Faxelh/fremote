@@ -190,9 +190,4 @@ class AppearanceService extends ChangeNotifier {
     );
   }
 
-  /// Couleurs des surfaces sombres utilisées dans l'app, adaptées au thème.
-  static bool get isLight =>
-      instance.mode == ThemeMode.light ||
-      (instance.mode == ThemeMode.system &&
-          WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.light);
 }

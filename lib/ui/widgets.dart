@@ -61,7 +61,7 @@ class _TvButtonState extends State<TvButton> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final button = Material(
-      color: widget.color ?? AppColors.key,
+      color: widget.color ?? AppColors.key(context),
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -117,7 +117,7 @@ class Rocker extends StatelessWidget {
       width: 66 * scale,
       padding: EdgeInsets.symmetric(vertical: 6 * scale),
       decoration: BoxDecoration(
-        color: AppColors.key,
+        color: AppColors.key(context),
         borderRadius: BorderRadius.circular(34 * scale),
       ),
       child: Column(
@@ -258,7 +258,7 @@ class _VolumeOverlayState extends State<VolumeOverlay> {
                     child: LinearProgressIndicator(
                       value: level / max,
                       minHeight: 6,
-                      backgroundColor: AppColors.faint,
+                      backgroundColor: AppColors.faint(context),
                       color: scheme.primary,
                     ),
                   ),

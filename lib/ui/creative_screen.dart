@@ -270,7 +270,7 @@ class _CreativeScreenState extends State<CreativeScreen> {
                       child: Text(
                         trf('Durée estimée des photos : {d} · Glisse pour changer l\'ordre, touche pour démarrer ici.',
                             {'d': '${(photos * _seconds / 60).toStringAsFixed(1)} min'}),
-                        style:  TextStyle(fontSize: 12, color: AppColors.muted),
+                        style:  TextStyle(fontSize: 12, color: AppColors.muted(context)),
                       ),
                     ),
                 ],
@@ -284,7 +284,7 @@ class _CreativeScreenState extends State<CreativeScreen> {
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text('Ajoute des photos et des vidéos pour créer ton diaporama.',
-                      textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+                      textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted(context))),
                 ),
               ),
             )
@@ -311,7 +311,7 @@ class _CreativeScreenState extends State<CreativeScreen> {
                           height: 56,
                           child: video
                               ? Container(
-                                  color: AppColors.key2,
+                                  color: AppColors.key2(context),
                                   child: const Icon(Icons.movie_outlined),
                                 )
                               : Image.file(m.file, fit: BoxFit.cover, cacheWidth: 160),

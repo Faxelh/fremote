@@ -78,8 +78,8 @@ class _RemotePad extends StatelessWidget {
               icon: Icons.power_settings_new,
               label: 'Power',
               size: b,
-              color: const Color(0xFF3A1518),
-              iconColor: const Color(0xFFFF6B6B),
+              color: AppColors.powerBg(context),
+              iconColor: AppColors.powerFg(context),
               onPressed: () => key(TvKey.power),
             ),
             TvButton(icon: Icons.input, label: 'Source', size: b, onPressed: () => key(TvKey.input)),
@@ -168,7 +168,7 @@ class DPad extends StatelessWidget {
       height: size,
       decoration:  BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [AppColors.key2, AppColors.pad2]),
+        gradient: RadialGradient(colors: [AppColors.key2(context), AppColors.pad2(context)]),
       ),
       child: Stack(
         children: [
@@ -180,7 +180,7 @@ class DPad extends StatelessWidget {
             child: TvButton(
               icon: Icons.circle_outlined,
               size: size * 0.38,
-              color: AppColors.key2,
+              color: AppColors.key2(context),
               onPressed: () => app.sendKey(TvKey.center),
             ),
           ),
@@ -250,7 +250,7 @@ class _Key extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = 76 * scale;
     return Material(
-      color: AppColors.key,
+      color: AppColors.key(context),
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
@@ -335,7 +335,7 @@ void showAssistantSheet(BuildContext context) {
                   'Exemples : « ouvre Netflix », « ouvre YouTube et va sur la chaîne de H5 », '
                   '« monte le volume », « pause », « chaîne 5 »',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(

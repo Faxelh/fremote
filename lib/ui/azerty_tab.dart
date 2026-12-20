@@ -87,7 +87,7 @@ class _AzertyTabState extends State<AzertyTab> {
         child: Material(
           color: active
               ? scheme.primary
-              : color ?? AppColors.key2,
+              : color ?? AppColors.key2(context),
           borderRadius: BorderRadius.circular(9),
           child: InkWell(
             borderRadius: BorderRadius.circular(9),
@@ -138,7 +138,7 @@ class _AzertyTabState extends State<AzertyTab> {
 
   Widget _board(BuildContext context) {
     final rows = _rows;
-    final special = AppColors.key2;
+    final special = AppColors.key2(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
       child: Column(
@@ -147,12 +147,12 @@ class _AzertyTabState extends State<AzertyTab> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
-              color: AppColors.field,
+              color: AppColors.field(context),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               children: [
-                 Icon(Icons.tv, size: 18, color: AppColors.muted),
+                 Icon(Icons.tv, size: 18, color: AppColors.muted(context)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -163,7 +163,9 @@ class _AzertyTabState extends State<AzertyTab> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 16,
-                      color: _shown.isEmpty ? AppColors.faint : Colors.white,
+                      color: _shown.isEmpty
+                          ? AppColors.faint(context)
+                          : Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),

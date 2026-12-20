@@ -308,7 +308,7 @@ class SettingsScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.system_update),
               title: const Text('Mises à jour'),
-              subtitle: Text(Updater.currentVersion),
+              subtitle: Text('Fremote ${Updater.currentVersion} · ${Updater.auteur}'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                   context, MaterialPageRoute<void>(builder: (_) => const UpdateScreen())),
@@ -322,8 +322,8 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
              Center(
-              child: Text('Fremote · par Faxel Kwadio',
-                  style: TextStyle(color: AppColors.faint, fontSize: 12)),
+              child: Text('Fremote ${Updater.currentVersion} · ${Updater.auteur}',
+                  style: TextStyle(color: AppColors.faint(context), fontSize: 12)),
             ),
             const SizedBox(height: 24),
           ],

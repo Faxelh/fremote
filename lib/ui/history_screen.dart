@@ -71,7 +71,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ? 'Aucun favori.\nAjoute-en depuis l\'historique avec l\'étoile.'
                         : 'Rien encore diffusé.',
                     textAlign: TextAlign.center,
-                    style:  TextStyle(color: AppColors.muted),
+                    style:  TextStyle(color: AppColors.muted(context)),
                   ),
                 )
               : ListView.builder(

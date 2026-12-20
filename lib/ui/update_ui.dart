@@ -41,7 +41,7 @@ class _UpdateDialog extends StatelessWidget {
               Text('Fremote ${version.version}',
                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
               Text('Version actuelle : ${Updater.currentVersion}',
-                  style:  TextStyle(fontSize: 12, color: AppColors.muted)),
+                  style:  TextStyle(fontSize: 12, color: AppColors.muted(context))),
               if (version.notes.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(version.notes),
@@ -138,10 +138,13 @@ class UpdateScreen extends StatelessWidget {
             Text('Fremote ${Updater.currentVersion}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+            Text(Updater.auteur,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.muted(context))),
             if (Updater.currentBuild > 0)
               Text('Compilation ${Updater.currentBuild}',
                   textAlign: TextAlign.center,
-                  style:  TextStyle(color: AppColors.muted)),
+                  style: TextStyle(color: AppColors.faint(context), fontSize: 12)),
             const SizedBox(height: 20),
             if (updater.checking)
               const Center(child: CircularProgressIndicator())

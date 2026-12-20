@@ -448,7 +448,7 @@ class _Thumb extends StatelessWidget {
       future: asset.thumbnailDataWithSize(const ThumbnailSize.square(240), quality: 80),
       builder: (context, snap) {
         final data = snap.data;
-        if (data == null) return Container(color: AppColors.card);
+        if (data == null) return Container(color: AppColors.card(context));
         return Image.memory(data, fit: BoxFit.cover, gaplessPlayback: true);
       },
     );
@@ -473,7 +473,7 @@ class _FilesTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(hint, style:  TextStyle(color: AppColors.muted)),
+        Text(hint, style:  TextStyle(color: AppColors.muted(context))),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: onPick,

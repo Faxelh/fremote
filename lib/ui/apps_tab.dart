@@ -134,7 +134,7 @@ class AppsTab extends StatelessWidget {
               children: [
                  Text(
                   'Appui long sur une app pour la retirer.',
-                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
                 ),
                 TextButton(onPressed: app.resetApps, child: const Text('Remettre la liste par défaut')),
               ],
@@ -157,7 +157,7 @@ class _AppTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = Color(app.color);
     return Material(
-      color: AppColors.card,
+      color: AppColors.card(context),
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -197,7 +197,7 @@ class _AddTile extends StatelessWidget {
       color: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side:  BorderSide(color: AppColors.faint),
+        side:  BorderSide(color: AppColors.faint(context)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

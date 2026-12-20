@@ -70,7 +70,7 @@ class _KeyboardSheetState extends State<_KeyboardSheet> {
           const SizedBox(height: 4),
            Text(
             'Sélectionne d\'abord un champ de recherche sur la TV.',
-            style: TextStyle(fontSize: 12, color: AppColors.muted),
+            style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
           ),
           const SizedBox(height: 12),
           TextField(
