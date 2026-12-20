@@ -5,6 +5,7 @@ import '../services/history_store.dart';
 import 'player_screen.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
+import 'palette.dart';
 
 /// Historique et favoris.
 class HistoryScreen extends StatefulWidget {
@@ -70,7 +71,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ? 'Aucun favori.\nAjoute-en depuis l\'historique avec l\'étoile.'
                         : 'Rien encore diffusé.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white60),
+                    style:  TextStyle(color: AppColors.muted),
                   ),
                 )
               : ListView.builder(

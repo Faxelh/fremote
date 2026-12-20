@@ -87,6 +87,12 @@ class AdbService extends ChangeNotifier {
       status == AdbStatus.connected && (_useNative ? _nativeConnected : (_conn?.isOpen ?? false));
 
   Future<void> loadPort() async {
+    if (!_useNative) {
+      // iPhone : seul l'ADB classique est possible.
+      port = 5555;
+      notifyListeners();
+      return;
+    }
     final p = await SharedPreferences.getInstance();
     final tv = AppState.instance.active;
     port = p.getInt('adbPort.${tv?.host}') ?? 5555;
@@ -94,6 +100,7 @@ class AdbService extends ChangeNotifier {
   }
 
   Future<void> setPort(int value) async {
+    if (!_useNative) return;
     port = value;
     final p = await SharedPreferences.getInstance();
     await p.setInt('adbPort.${AppState.instance.active?.host}', value);
@@ -381,6 +388,20 @@ class AdbService extends ChangeNotifier {
       await _run(
           'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$dest"');
     }
+  }
+
+  /// Active l'ADB classique (port 5555) sur la TV : c'est le seul mode
+  /// que l'iPhone sait utiliser. À lancer depuis Android une fois connecté.
+  Future<bool> enableLegacyPort() async {
+    if (!await connect()) return false;
+    await _run('setprop service.adb.tcp.port 5555');
+    try {
+      await _run('stop adbd');
+      await _run('start adbd');
+    } catch (_) {
+      // Certaines TV refusent stop/start : le réglage s'applique au redémarrage.
+    }
+    return true;
   }
 
   void disconnect() {

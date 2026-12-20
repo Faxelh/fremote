@@ -1,4 +1,7 @@
-Fremote 1.5
-- Correction de la compilation (conflit entre deux bibliothèques)
-- Nom corrigé partout : Fremote
-- Boutons de volume du téléphone : interception renforcée + affichage du volume de la TV à l'écran
+Fremote 1.6
+- Thème : sombre, clair ou comme le téléphone
+- Icône de l'app au choix : Original, Nuit, Corail, Forêt, Violet, Minimal
+- Recherche des TV : mDNS Chromecast en plus, balayage du Wi‑Fi avec progression, adresse IP préremplie et vérifiée
+- iPhone : explications et port 5555 forcé ; sur Android, « Activer l'ADB classique » pour que l'iPhone puisse se connecter
+- Diffusion créative : album entier, tri (récentes, anciennes, nom), arrêt automatique
+- Volume : bandeau à l'écran et niveau de la TV dans les Réglages

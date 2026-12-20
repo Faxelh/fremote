@@ -5,6 +5,7 @@ import '../services/i18n.dart';
 import 'i18n_text.dart';
 import 'media_browser.dart';
 import 'player_screen.dart';
+import 'palette.dart';
 
 class _Template {
   const _Template(this.name, this.icon, this.seconds, this.loop, this.shuffle, this.colors);
@@ -43,6 +44,26 @@ class _CreativeScreenState extends State<CreativeScreen> {
   bool _loop = true;
   bool _shuffle = false;
   int? _template;
+  int _sort = 0; // 0 ordre choisi, 1 récentes, 2 anciennes, 3 nom
+  int _stopAfter = 0; // minutes, 0 = jamais
+
+  static const _sorts = ['Ordre choisi', 'Plus récentes', 'Plus anciennes', 'Par nom'];
+
+  void _applySort(int v) {
+    setState(() {
+      _sort = v;
+      switch (v) {
+        case 1:
+          _media.sort((a, b) =>
+              b.file.lastModifiedSync().compareTo(a.file.lastModifiedSync()));
+        case 2:
+          _media.sort((a, b) =>
+              a.file.lastModifiedSync().compareTo(b.file.lastModifiedSync()));
+        case 3:
+          _media.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      }
+    });
+  }
 
   Future<void> _pick() async {
     final picked = await openMediaBrowser(
@@ -72,6 +93,7 @@ class _CreativeScreenState extends State<CreativeScreen> {
     final list = [..._media];
     if (_shuffle) list.shuffle();
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PlayerScreen()));
+    CastService.instance.armAutoStop(_stopAfter);
     await CastService.instance.castMedia(
       [for (final m in list) (file: m.file, name: m.name)],
       null,
@@ -187,6 +209,48 @@ class _CreativeScreenState extends State<CreativeScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      const Icon(Icons.sort, size: 20),
+                      const SizedBox(width: 8),
+                      const Text('Ordre'),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButton<int>(
+                          isExpanded: true,
+                          value: _sort,
+                          underline: const SizedBox.shrink(),
+                          items: [
+                            for (var i = 0; i < _sorts.length; i++)
+                              DropdownMenuItem(value: i, child: Text(tr(_sorts[i]))),
+                          ],
+                          onChanged: (v) => _applySort(v ?? 0),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      const Icon(Icons.timer_off_outlined, size: 20),
+                      const SizedBox(width: 8),
+                      const Text('Arrêt auto'),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          children: [
+                            for (final m in const [0, 15, 30, 60])
+                              ChoiceChip(
+                                label: Text(m == 0 ? tr('Jamais') : '$m min'),
+                                selected: _stopAfter == m,
+                                onSelected: (_) => setState(() => _stopAfter = m),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -206,7 +270,7 @@ class _CreativeScreenState extends State<CreativeScreen> {
                       child: Text(
                         trf('Durée estimée des photos : {d} · Glisse pour changer l\'ordre, touche pour démarrer ici.',
                             {'d': '${(photos * _seconds / 60).toStringAsFixed(1)} min'}),
-                        style: const TextStyle(fontSize: 12, color: Colors.white60),
+                        style:  TextStyle(fontSize: 12, color: AppColors.muted),
                       ),
                     ),
                 ],
@@ -214,13 +278,13 @@ class _CreativeScreenState extends State<CreativeScreen> {
             ),
           ),
           if (_media.isEmpty)
-            const SliverFillRemaining(
+             SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text('Ajoute des photos et des vidéos pour créer ton diaporama.',
-                      textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+                      textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                 ),
               ),
             )
@@ -247,7 +311,7 @@ class _CreativeScreenState extends State<CreativeScreen> {
                           height: 56,
                           child: video
                               ? Container(
-                                  color: const Color(0xFF23262E),
+                                  color: AppColors.key2,
                                   child: const Icon(Icons.movie_outlined),
                                 )
                               : Image.file(m.file, fit: BoxFit.cover, cacheWidth: 160),

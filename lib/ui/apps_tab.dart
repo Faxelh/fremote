@@ -7,6 +7,7 @@ import 'apk_install.dart';
 import 'tv_apps_screen.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
+import 'palette.dart';
 
 class AppsTab extends StatelessWidget {
   const AppsTab({super.key});
@@ -131,9 +132,9 @@ class AppsTab extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             child: Column(
               children: [
-                const Text(
+                 Text(
                   'Appui long sur une app pour la retirer.',
-                  style: TextStyle(fontSize: 12, color: Colors.white60),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
                 TextButton(onPressed: app.resetApps, child: const Text('Remettre la liste par défaut')),
               ],
@@ -156,7 +157,7 @@ class _AppTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = Color(app.color);
     return Material(
-      color: const Color(0xFF1A1C22),
+      color: AppColors.card,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -196,7 +197,7 @@ class _AddTile extends StatelessWidget {
       color: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Colors.white24),
+        side:  BorderSide(color: AppColors.faint),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

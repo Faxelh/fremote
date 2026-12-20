@@ -7,6 +7,7 @@ import '../services/app_state.dart';
 import '../services/assistant.dart';
 import 'i18n_text.dart';
 import 'widgets.dart';
+import 'palette.dart';
 
 /// Télécommande : s'adapte à la taille de l'écran (téléphone, tablette, paysage).
 class RemoteTab extends StatefulWidget {
@@ -165,9 +166,9 @@ class DPad extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(
+      decoration:  BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [Color(0xFF23262E), Color(0xFF16181D)]),
+        gradient: RadialGradient(colors: [AppColors.key2, AppColors.pad2]),
       ),
       child: Stack(
         children: [
@@ -179,7 +180,7 @@ class DPad extends StatelessWidget {
             child: TvButton(
               icon: Icons.circle_outlined,
               size: size * 0.38,
-              color: const Color(0xFF2C3039),
+              color: AppColors.key2,
               onPressed: () => app.sendKey(TvKey.center),
             ),
           ),
@@ -249,7 +250,7 @@ class _Key extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = 76 * scale;
     return Material(
-      color: const Color(0xFF1C1E24),
+      color: AppColors.key,
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
@@ -330,11 +331,11 @@ void showAssistantSheet(BuildContext context) {
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
                 const SizedBox(height: 12),
-                const Text(
+                 Text(
                   'Exemples : « ouvre Netflix », « ouvre YouTube et va sur la chaîne de H5 », '
                   '« monte le volume », « pause », « chaîne 5 »',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.white60),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(

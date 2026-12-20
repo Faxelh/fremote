@@ -41,8 +41,13 @@ class _DevicesScreenState extends State<DevicesScreen> {
   }
 
   Future<void> _addManual() async {
+    // Le début de l'adresse est prérempli avec celui du téléphone :
+    // il n'y a souvent que le dernier nombre à taper.
+    final prefixes = await TvDiscovery.localPrefixes();
+    if (!mounted) return;
     final name = TextEditingController(text: 'Google TV');
-    final ip = TextEditingController();
+    final ip = TextEditingController(text: prefixes.isNotEmpty ? prefixes.first : '');
+    ip.selection = TextSelection.collapsed(offset: ip.text.length);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -54,10 +59,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
             const SizedBox(height: 8),
             TextField(
               controller: ip,
+              autofocus: true,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: tr('Adresse IP (ex. 192.168.1.25)'),
-              ),
+              decoration: InputDecoration(labelText: tr('Adresse IP (ex. 192.168.1.25)')),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -73,9 +77,33 @@ class _DevicesScreenState extends State<DevicesScreen> {
       ),
     );
     final host = ip.text.trim();
-    if (ok != true || host.isEmpty) return;
+    if (ok != true || host.isEmpty || !mounted) return;
+
+    // On vérifie que la TV répond avant d'enchaîner sur l'appairage.
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(
+          children: [
+            SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)),
+            SizedBox(width: 16),
+            Expanded(child: Text('Vérification de l\'adresse…')),
+          ],
+        ),
+      ),
+    );
+    final found = await TvDiscovery.check(host);
+    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    if (found == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(trf('Aucune TV ne répond à {ip}. Vérifie l\'adresse et le Wi‑Fi.', {'ip': host})),
+      ));
+      return;
+    }
     final tv = app.addOrUpdateTv(
-      name: name.text.trim().isEmpty ? 'Google TV' : name.text.trim(),
+      name: name.text.trim().isEmpty ? found : name.text.trim(),
       host: host,
     );
     await _pair(tv);
@@ -155,6 +183,23 @@ class _DevicesScreenState extends State<DevicesScreen> {
                 ),
               ),
             const _Header('Sur ce Wi‑Fi'),
+            ValueListenableBuilder<double?>(
+              valueListenable: discovery.progress,
+              builder: (_, p, __) => p == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Balayage du Wi‑Fi… ${(p * 100).round()} %',
+                              style: const TextStyle(fontSize: 12)),
+                          const SizedBox(height: 6),
+                          LinearProgressIndicator(value: p, minHeight: 4),
+                        ],
+                      ),
+                    ),
+            ),
             ValueListenableBuilder<String?>(
               valueListenable: discovery.error,
               builder: (_, err, __) => err == null
@@ -171,14 +216,41 @@ class _DevicesScreenState extends State<DevicesScreen> {
                     .where((d) => !app.tvs.any((t) => t.host == d.host && t.paired))
                     .toList();
                 if (fresh.isEmpty) {
-                  return const ListTile(
-                    leading: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    title: Text('Recherche des Google TV…'),
-                    subtitle: Text('Le téléphone et la TV doivent être sur le même Wi‑Fi.'),
+                  return Column(
+                    children: [
+                      const ListTile(
+                        leading: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        title: Text('Recherche des Google TV…'),
+                        subtitle: Text(
+                            'mDNS + balayage du Wi‑Fi. Le téléphone et la TV doivent être sur le même réseau.'),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: discovery.scanSubnet,
+                                icon: const Icon(Icons.wifi_find),
+                                label: const Text('Balayer le Wi‑Fi'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _addManual,
+                                icon: const Icon(Icons.keyboard),
+                                label: const Text('Adresse IP'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   );
                 }
                 return Column(
@@ -187,7 +259,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                       ListTile(
                         leading: const Icon(Icons.cast),
                         title: Text(d.name),
-                        subtitle: Text(d.host),
+                        subtitle: Text(d.how.isEmpty ? d.host : '${d.host} · ${d.how}'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () async {
                           final tv = app.addOrUpdateTv(name: d.name, host: d.host, port: d.port);

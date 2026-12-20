@@ -5,6 +5,7 @@ import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
+import 'palette.dart';
 
 /// Clavier AZERTY intégré : chaque touche est envoyée tout de suite à la TV.
 class AzertyTab extends StatefulWidget {
@@ -86,7 +87,7 @@ class _AzertyTabState extends State<AzertyTab> {
         child: Material(
           color: active
               ? scheme.primary
-              : color ?? const Color(0xFF23262E),
+              : color ?? AppColors.key2,
           borderRadius: BorderRadius.circular(9),
           child: InkWell(
             borderRadius: BorderRadius.circular(9),
@@ -137,7 +138,7 @@ class _AzertyTabState extends State<AzertyTab> {
 
   Widget _board(BuildContext context) {
     final rows = _rows;
-    const special = Color(0xFF2E323C);
+    final special = AppColors.key2;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
       child: Column(
@@ -146,12 +147,12 @@ class _AzertyTabState extends State<AzertyTab> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFF15171C),
+              color: AppColors.field,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               children: [
-                const Icon(Icons.tv, size: 18, color: Colors.white54),
+                 Icon(Icons.tv, size: 18, color: AppColors.muted),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -162,7 +163,7 @@ class _AzertyTabState extends State<AzertyTab> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 16,
-                      color: _shown.isEmpty ? Colors.white38 : Colors.white,
+                      color: _shown.isEmpty ? AppColors.faint : Colors.white,
                     ),
                   ),
                 ),

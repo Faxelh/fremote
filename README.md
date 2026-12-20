@@ -17,6 +17,14 @@ Fremote utilise le même protocole que l'app officielle Google TV (*Android TV R
 - ⚡ **Raccourcis** (appui long sur l'icône) sur iPhone et Android
 - 🧩 **Widget d'écran d'accueil Android** (power, volume, muet, lecture, clavier)
 
+### Nouveautés 1.6
+
+- 🌗 **Thème** sombre / clair / automatique, et **icône de l'app au choix** (6 variantes)
+- 🔍 **Recherche des TV** renforcée : mDNS Chromecast, balayage du Wi‑Fi avec progression, adresse IP préremplie et vérifiée
+- 🍏 **iPhone** : port 5555 forcé, explications claires ; depuis Android, « Activer l'ADB classique » ouvre l'accès à l'iPhone
+- ✨ **Diffusion créative** : album entier en un geste, tri, arrêt automatique
+- 🔊 **Volume** : bandeau à l'écran et niveau de la TV dans les Réglages
+
 ### Nouveautés 1.5
 
 - 🛠️ Compilation réparée (conflit de dépendances)

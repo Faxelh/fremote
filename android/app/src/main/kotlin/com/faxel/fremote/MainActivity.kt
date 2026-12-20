@@ -81,6 +81,27 @@ class MainActivity : FlutterActivity() {
                         result.error("install", e.message, null)
                     }
                 }
+                "setIcon" -> {
+                    // Icône au choix : on active un alias et on désactive les autres.
+                    try {
+                        val wanted = call.arguments as String
+                        val pm = packageManager
+                        for (alias in ICONS) {
+                            val comp = android.content.ComponentName(packageName, "$packageName.Icon$alias")
+                            val state = if (alias == wanted) {
+                                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                            } else {
+                                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                            }
+                            pm.setComponentEnabledSetting(
+                                comp, state, android.content.pm.PackageManager.DONT_KILL_APP
+                            )
+                        }
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("icon", e.message, null)
+                    }
+                }
                 "openCastSettings" -> {
                     // Recopie d'écran : réglages « Caster » d'Android, sinon Google Home.
                     val tries = listOf(
@@ -103,6 +124,11 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    companion object {
+        /** Suffixes des alias d'icône déclarés dans le manifeste. */
+        val ICONS = listOf("Original", "Nuit", "Corail", "Foret", "Violet", "Minimal")
     }
 
     private fun isVolumeKey(code: Int) =

@@ -7,6 +7,7 @@ import '../services/app_state.dart';
 import '../services/cast_service.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
+import 'palette.dart';
 
 String _fmt(double s) {
   final t = s.isFinite ? s.round() : 0;
@@ -110,7 +111,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [scheme.primaryContainer, const Color(0xFF1A1C22)],
+                      colors: [scheme.primaryContainer, AppColors.card],
                     ),
                   ),
                   child: Center(
@@ -131,7 +132,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text('${cast.index + 1} / ${cast.queue.length}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white54)),
+                      style:  TextStyle(color: AppColors.muted)),
                 ),
               if (cast.error != null)
                 Padding(

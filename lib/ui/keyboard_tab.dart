@@ -8,6 +8,7 @@ import '../services/app_state.dart';
 import '../services/i18n.dart';
 import 'azerty_tab.dart';
 import 'i18n_text.dart';
+import 'palette.dart';
 
 /// Onglet Clavier : clavier du téléphone (synchronisé en direct avec la TV)
 /// ou clavier AZERTY intégré.
@@ -134,14 +135,14 @@ class _PhoneKeyboardState extends State<PhoneKeyboard> {
         Row(
           children: [
             Icon(imeActive ? Icons.link : Icons.link_off,
-                size: 16, color: imeActive ? Colors.greenAccent : Colors.white38),
+                size: 16, color: imeActive ? Colors.greenAccent : AppColors.faint),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 imeActive
                     ? (label.isNotEmpty ? label : 'Champ de la TV synchronisé')
                     : 'Sélectionne un champ de saisie sur la TV',
-                style: const TextStyle(fontSize: 12, color: Colors.white60),
+                style:  TextStyle(fontSize: 12, color: AppColors.muted),
               ),
             ),
           ],
@@ -201,10 +202,10 @@ class _PhoneKeyboardState extends State<PhoneKeyboard> {
           ],
         ),
         const SizedBox(height: 12),
-        const Text(
+         Text(
           'Astuce : le texte du champ de la TV s\'affiche ici quand la TV le partage. '
           'Si rien ne s\'écrit, essaie le mode de clavier dans Réglages.',
-          style: TextStyle(fontSize: 12, color: Colors.white38),
+          style: TextStyle(fontSize: 12, color: AppColors.faint),
         ),
       ],
     );
@@ -225,7 +226,7 @@ class _Action extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3),
         child: Material(
-          color: primary ? scheme.primaryContainer : const Color(0xFF1C1E24),
+          color: primary ? scheme.primaryContainer : AppColors.key,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),

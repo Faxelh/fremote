@@ -5,6 +5,7 @@ import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
 import 'widgets.dart';
 import 'i18n_text.dart';
+import 'palette.dart';
 
 /// Pavé tactile : glisser = flèches, toucher = OK, appui long = OK maintenu.
 class TouchpadTab extends StatefulWidget {
@@ -66,10 +67,10 @@ class _TouchpadTabState extends State<TouchpadTab> {
                 width: double.infinity,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(28),
-                  gradient: const LinearGradient(
+                  gradient:  LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF1B1E25), Color(0xFF121419)],
+                    colors: [AppColors.pad1, AppColors.pad2],
                   ),
                   border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.4)),
                 ),

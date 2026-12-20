@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppFont {
@@ -10,9 +11,27 @@ class AppFont {
   final String? family;
 }
 
+class AppIcon {
+  const AppIcon(this.id, this.name);
+  final String id;
+  final String name;
+  String get preview => 'assets/icon/apercu_${id.toLowerCase()}.png';
+}
+
 class AppearanceService extends ChangeNotifier {
   AppearanceService._();
   static final AppearanceService instance = AppearanceService._();
+
+  static const _channel = MethodChannel('fremote/update');
+
+  static const icons = [
+    AppIcon('Original', 'Original'),
+    AppIcon('Nuit', 'Nuit'),
+    AppIcon('Corail', 'Corail'),
+    AppIcon('Foret', 'Forêt'),
+    AppIcon('Violet', 'Violet'),
+    AppIcon('Minimal', 'Minimal'),
+  ];
 
   static const accents = <int>[
     0xFF4F8CFF, // bleu
@@ -52,12 +71,56 @@ class AppearanceService extends ChangeNotifier {
   int accent = accents.first;
   String? font;
   double textScale = 1.0;
+  ThemeMode mode = ThemeMode.dark;
+  String icon = 'Original';
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     accent = p.getInt('look.accent') ?? accents.first;
     font = p.getString('look.font');
     textScale = p.getDouble('look.scale') ?? 1.0;
+    icon = p.getString('look.icon') ?? 'Original';
+    mode = switch (p.getString('look.mode')) {
+      'light' => ThemeMode.light,
+      'system' => ThemeMode.system,
+      _ => ThemeMode.dark,
+    };
+  }
+
+  String get modeName => switch (mode) {
+        ThemeMode.light => 'Clair',
+        ThemeMode.system => 'Comme le téléphone',
+        _ => 'Sombre',
+      };
+
+  Future<void> setMode(ThemeMode m) async {
+    mode = m;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('look.mode', switch (m) {
+      ThemeMode.light => 'light',
+      ThemeMode.system => 'system',
+      _ => 'dark',
+    });
+  }
+
+  String get iconName =>
+      icons.firstWhere((i) => i.id == icon, orElse: () => icons.first).name;
+
+  /// Change l'icône de l'app. Renvoie null si c'est fait, sinon le problème.
+  Future<String?> setIcon(String id) async {
+    try {
+      await _channel.invokeMethod<bool>('setIcon', id);
+      icon = id;
+      notifyListeners();
+      final p = await SharedPreferences.getInstance();
+      await p.setString('look.icon', id);
+      return null;
+    } on PlatformException catch (e) {
+      return e.message ?? 'Changement d\'icône impossible';
+    } catch (e) {
+      return 'Changement d\'icône impossible sur cet appareil';
+    }
   }
 
   Future<void> setAccent(int v) async {
@@ -88,38 +151,48 @@ class AppearanceService extends ChangeNotifier {
   String get fontName =>
       fonts.firstWhere((f) => f.family == font, orElse: () => fonts.first).name;
 
-  ThemeData theme() {
+  ThemeData theme(Brightness b) {
     final seed = Color(accent);
+    final dark = b == Brightness.dark;
+    final bg = dark ? const Color(0xFF0B0B0F) : const Color(0xFFF4F4F8);
+    final surface = dark ? const Color(0xFF15151B) : Colors.white;
+    final card = dark ? const Color(0xFF1A1A22) : Colors.white;
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
+      brightness: b,
       fontFamily: font,
       colorScheme: ColorScheme.fromSeed(
         seedColor: seed,
-        brightness: Brightness.dark,
+        brightness: b,
         primary: seed,
-        surface: const Color(0xFF15151B),
+        surface: surface,
       ),
-      scaffoldBackgroundColor: const Color(0xFF0B0B0F),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF0B0B0F),
+      scaffoldBackgroundColor: bg,
+      appBarTheme: AppBarTheme(
+        backgroundColor: bg,
         scrolledUnderElevation: 0,
         centerTitle: false,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF111116),
+        backgroundColor: dark ? const Color(0xFF111116) : Colors.white,
         indicatorColor: seed.withValues(alpha: 0.22),
         height: 66,
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF1A1A22),
+        color: card,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xFF1E1E26),
+        backgroundColor: dark ? const Color(0xFF1E1E26) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
     );
   }
+
+  /// Couleurs des surfaces sombres utilisées dans l'app, adaptées au thème.
+  static bool get isLight =>
+      instance.mode == ThemeMode.light ||
+      (instance.mode == ThemeMode.system &&
+          WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.light);
 }

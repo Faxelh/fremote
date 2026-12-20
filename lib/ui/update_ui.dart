@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../services/updater.dart';
 import 'i18n_text.dart';
+import 'palette.dart';
 
 /// Vérification au démarrage (une fois par jour) : propose la nouvelle version.
 Future<void> checkForUpdateOnStart(BuildContext context) async {
@@ -40,7 +41,7 @@ class _UpdateDialog extends StatelessWidget {
               Text('Fremote ${version.version}',
                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
               Text('Version actuelle : ${Updater.currentVersion}',
-                  style: const TextStyle(fontSize: 12, color: Colors.white60)),
+                  style:  TextStyle(fontSize: 12, color: AppColors.muted)),
               if (version.notes.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(version.notes),
@@ -140,7 +141,7 @@ class UpdateScreen extends StatelessWidget {
             if (Updater.currentBuild > 0)
               Text('Compilation ${Updater.currentBuild}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white54)),
+                  style:  TextStyle(color: AppColors.muted)),
             const SizedBox(height: 20),
             if (updater.checking)
               const Center(child: CircularProgressIndicator())

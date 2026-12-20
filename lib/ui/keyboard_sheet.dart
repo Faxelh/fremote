@@ -4,6 +4,7 @@ import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
+import 'palette.dart';
 
 /// Clavier : tu tapes sur le téléphone, le texte arrive dans le champ actif
 /// de la TV (recherche YouTube, Netflix, identifiants…).
@@ -67,9 +68,9 @@ class _KeyboardSheetState extends State<_KeyboardSheet> {
         children: [
           const Text('Clavier', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          const Text(
+           Text(
             'Sélectionne d\'abord un champ de recherche sur la TV.',
-            style: TextStyle(fontSize: 12, color: Colors.white60),
+            style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
           const SizedBox(height: 12),
           TextField(

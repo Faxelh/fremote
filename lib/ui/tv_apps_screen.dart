@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart' hide Text;
 
 import '../services/app_state.dart';
@@ -203,7 +205,29 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
             'La TV affiche « Autoriser le débogage ? ». Coche « Toujours autoriser » puis choisis Autoriser.',
             textAlign: TextAlign.center,
           )
-        else ...[
+        else if (Platform.isIOS) ...[
+          const Text(
+            'Pour installer des APK, transférer des fichiers et gérer les apps, Fremote utilise le débogage de la TV.',
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Sur iPhone, Apple ne permet pas l\'association par code du « Débogage sans fil ». '
+            'Il faut donc l\'ADB classique, sur le port 5555 :',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 10),
+          const _Step(1, 'Sur la TV : Paramètres › Système › À propos, clique 7 fois sur « Build ».'),
+          const _Step(2, 'Options pour les développeurs : active « Débogage USB ».'),
+          const _Step(3,
+              'Si ta TV propose « Débogage ADB réseau » ou « ADB over network », active-le : le port est alors 5555.'),
+          const _Step(4,
+              'Sinon, ouvre Fremote sur un téléphone Android, connecte-toi à la TV, puis utilise « Activer l\'ADB classique » : l\'iPhone pourra se connecter ensuite.'),
+          const SizedBox(height: 8),
+          const Text(
+            'Le port est forcé à 5555 sur iPhone.',
+            style: TextStyle(fontSize: 12),
+          ),
+        ] else ...[
           const Text(
             'Pour installer des APK, transférer des fichiers et gérer les apps, Fremote utilise le débogage ADB de la TV. À faire une seule fois :',
           ),
@@ -228,12 +252,13 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: connecting || waiting ? null : _pairDialog,
-          icon: const Icon(Icons.qr_code_2),
-          label: const Text('Associer avec un code'),
-        ),
-        const SizedBox(height: 8),
+        if (!Platform.isIOS)
+          OutlinedButton.icon(
+            onPressed: connecting || waiting ? null : _pairDialog,
+            icon: const Icon(Icons.qr_code_2),
+            label: const Text('Associer avec un code'),
+          ),
+        if (!Platform.isIOS) const SizedBox(height: 8),
         FilledButton.icon(
           onPressed: connecting || waiting ? null : adb.connect,
           icon: connecting || waiting
@@ -253,12 +278,29 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
         appBar: AppBar(
           title: const Text('Apps de la TV'),
           actions: [
-            if (adb.connected)
+            if (adb.connected) ...[
               IconButton(
                 tooltip: tr('Actualiser'),
                 icon: const Icon(Icons.refresh),
                 onPressed: adb.refreshApps,
               ),
+              if (!Platform.isIOS)
+                PopupMenuButton<String>(
+                  onSelected: (v) async {
+                    if (v == 'legacy') {
+                      final ok = await adb.enableLegacyPort();
+                      _snack(ok
+                          ? tr('ADB classique activé sur la TV (port 5555) : ton iPhone peut maintenant se connecter.')
+                          : tr('Impossible d\'activer l\'ADB classique sur cette TV.'));
+                    }
+                    if (v == 'disconnect') adb.disconnect();
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'legacy', child: Text('Activer l\'ADB classique (iPhone)')),
+                    PopupMenuItem(value: 'disconnect', child: Text('Se déconnecter')),
+                  ],
+                ),
+            ],
           ],
         ),
         floatingActionButton: adb.connected

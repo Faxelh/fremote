@@ -25,9 +25,9 @@ class FremoteApp extends StatelessWidget {
       builder: (context, _) => MaterialApp(
         title: 'Fremote',
         debugShowCheckedModeBanner: false,
-        themeMode: ThemeMode.dark,
-        darkTheme: look.theme(),
-        theme: look.theme(),
+        themeMode: look.mode,
+        darkTheme: look.theme(Brightness.dark),
+        theme: look.theme(Brightness.light),
         builder: (context, child) {
           final mq = MediaQuery.of(context);
           return MediaQuery(

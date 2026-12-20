@@ -10,6 +10,7 @@ import 'help_screen.dart';
 import 'update_ui.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
+import 'palette.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -33,6 +34,96 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (ok == true) await app.setDeviceName(c.text);
+  }
+
+  Future<void> _pickTheme(BuildContext context) async {
+    final look = AppearanceService.instance;
+    final m = await showDialog<ThemeMode>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Thème'),
+        children: [
+          for (final e in const [
+            (ThemeMode.dark, 'Sombre', Icons.dark_mode_outlined),
+            (ThemeMode.light, 'Clair', Icons.light_mode_outlined),
+            (ThemeMode.system, 'Comme le téléphone', Icons.phone_iphone),
+          ])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, e.$1),
+              child: Row(
+                children: [
+                  Icon(look.mode == e.$1 ? Icons.radio_button_checked : Icons.radio_button_off,
+                      size: 20),
+                  const SizedBox(width: 12),
+                  Icon(e.$3, size: 20),
+                  const SizedBox(width: 10),
+                  Text(e.$2, style: const TextStyle(fontSize: 17)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (m != null) await look.setMode(m);
+  }
+
+  Future<void> _pickIcon(BuildContext context) async {
+    final look = AppearanceService.instance;
+    final id = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Icône de l\'app'),
+        content: SizedBox(
+          width: 320,
+          child: GridView.count(
+            shrinkWrap: true,
+            crossAxisCount: 3,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            children: [
+              for (final i in AppearanceService.icons)
+                GestureDetector(
+                  onTap: () => Navigator.pop(ctx, i.id),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: i.id == look.icon
+                                ? Theme.of(ctx).colorScheme.primary
+                                : Colors.transparent,
+                            width: 3,
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(15),
+                          child: Image.asset(i.preview, width: 62, height: 62),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(i.name, style: const TextStyle(fontSize: 11)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+        ],
+      ),
+    );
+    if (id == null) return;
+    final err = await look.setIcon(id);
+    if (err != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+    } else if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Icône changée. L\'écran d\'accueil se met à jour en quelques secondes.')),
+      );
+    }
   }
 
   Future<void> _pickFont(BuildContext context) async {
@@ -139,6 +230,20 @@ class SettingsScreen extends StatelessWidget {
               child: Text('Apparence', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
             ListTile(
+              leading: const Icon(Icons.brightness_6_outlined),
+              title: const Text('Thème'),
+              subtitle: Text(AppearanceService.instance.modeName),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _pickTheme(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.apps_outlined),
+              title: const Text('Icône de l\'app'),
+              subtitle: Text(AppearanceService.instance.iconName),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _pickIcon(context),
+            ),
+            ListTile(
               leading: const Icon(Icons.palette_outlined),
               title: const Text('Couleur'),
               subtitle: Padding(
@@ -208,9 +313,9 @@ class SettingsScreen extends StatelessWidget {
                   context, MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
             ),
             const SizedBox(height: 24),
-            const Center(
+             Center(
               child: Text('Fremote · par Faxel Kwadio',
-                  style: TextStyle(color: Colors.white38, fontSize: 12)),
+                  style: TextStyle(color: AppColors.faint, fontSize: 12)),
             ),
             const SizedBox(height: 24),
           ],

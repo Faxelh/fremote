@@ -27,6 +27,10 @@ class CastService extends ChangeNotifier {
   String? _host;
   Timer? _poll;
   Timer? _slideshow;
+  Timer? _autoStop;
+
+  /// Arrêt automatique du diaporama (0 = jamais), en minutes.
+  int stopAfterMinutes = 0;
 
   List<CastItem> queue = [];
   int index = 0;
@@ -270,6 +274,15 @@ class CastService extends ChangeNotifier {
 
   int _elapsed = 0;
 
+  void armAutoStop(int minutes) {
+    stopAfterMinutes = minutes;
+    _autoStop?.cancel();
+    if (minutes > 0) {
+      _autoStop = Timer(Duration(minutes: minutes), stop);
+    }
+    notifyListeners();
+  }
+
   void _setSlideshow(bool on) {
     slideshow = on;
     _slideshow?.cancel();
@@ -313,6 +326,7 @@ class CastService extends ChangeNotifier {
   void stop() {
     _poll?.cancel();
     _slideshow?.cancel();
+    _autoStop?.cancel();
     slideshow = false;
     _client?.stopMedia();
     _client?.stopApp();

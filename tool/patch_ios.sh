@@ -12,6 +12,13 @@ plutil -replace NSSpeechRecognitionUsageDescription -string "Fremote reconnaît 
 plutil -replace LSApplicationQueriesSchemes -json '["sidestore","altstore"]' "$PLIST"
 plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$PLIST"
 plutil -lint "$PLIST"
+# Icônes alternatives : Xcode doit inclure tous les jeux « App Icon » du catalogue.
+for CFG in ios/Flutter/Release.xcconfig ios/Flutter/Debug.xcconfig; do
+  if [ -f "$CFG" ] && ! grep -q "INCLUDE_ALL_APPICON_ASSETS" "$CFG"; then
+    printf '\nASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES\n' >> "$CFG"
+  fi
+done
+
 echo "Info.plist mis à jour."
 
 # Icône de l'application

@@ -8,6 +8,7 @@ import 'package:photo_manager/photo_manager.dart';
 import '../services/i18n.dart';
 import '../services/media_server.dart';
 import 'i18n_text.dart';
+import 'palette.dart';
 
 enum BrowserTab { videos, images, music, files }
 
@@ -124,6 +125,46 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
     });
   }
 
+  /// Choisir un album entier (toutes ses photos / vidéos d'un coup).
+  Future<void> _pickAlbum(RequestType type) async {
+    List<AssetPathEntity> albums;
+    try {
+      albums = await PhotoManager.getAssetPathList(type: type, onlyAll: false);
+    } catch (_) {
+      return;
+    }
+    if (!mounted || albums.isEmpty) return;
+    final chosen = await showModalBottomSheet<AssetPathEntity>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Albums', style: TextStyle(fontWeight: FontWeight.w600))),
+            for (final a in albums)
+              ListTile(
+                leading: const Icon(Icons.folder_outlined),
+                title: Text(a.name),
+                onTap: () => Navigator.pop(ctx, a),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null) return;
+    final count = await chosen.assetCountAsync;
+    final left = widget.max == null ? count : (widget.max! - _count);
+    if (left <= 0) return;
+    final assets = await chosen.getAssetListRange(start: 0, end: count < left ? count : left);
+    if (!mounted) return;
+    setState(() {
+      for (final a in assets) {
+        _selectedAssets[a.id] = a;
+      }
+    });
+  }
+
   Future<void> _done() async {
     setState(() => _busy = true);
     final out = <PickedMedia>[];
@@ -199,12 +240,40 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
       BrowserTab.images => RequestType.image,
       _ => RequestType.audio,
     };
-    return _AssetGrid(
-      key: PageStorageKey(t),
-      type: type,
-      list: t == BrowserTab.music,
-      selected: _selectedAssets,
-      onToggle: _toggle,
+    return Column(
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                ActionChip(
+                  avatar: const Icon(Icons.folder_open, size: 18),
+                  label: const Text('Album entier'),
+                  onPressed: () => _pickAlbum(type),
+                ),
+                if (_count > 0)
+                  ActionChip(
+                    avatar: const Icon(Icons.clear_all, size: 18),
+                    label: const Text('Tout décocher'),
+                    onPressed: () => setState(_selectedAssets.clear),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: _AssetGrid(
+            key: PageStorageKey(t),
+            type: type,
+            list: t == BrowserTab.music,
+            selected: _selectedAssets,
+            onToggle: _toggle,
+          ),
+        ),
+      ],
     );
   }
 
@@ -379,7 +448,7 @@ class _Thumb extends StatelessWidget {
       future: asset.thumbnailDataWithSize(const ThumbnailSize.square(240), quality: 80),
       builder: (context, snap) {
         final data = snap.data;
-        if (data == null) return Container(color: const Color(0xFF1A1C22));
+        if (data == null) return Container(color: AppColors.card);
         return Image.memory(data, fit: BoxFit.cover, gaplessPlayback: true);
       },
     );
@@ -404,7 +473,7 @@ class _FilesTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(hint, style: const TextStyle(color: Colors.white60)),
+        Text(hint, style:  TextStyle(color: AppColors.muted)),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: onPick,

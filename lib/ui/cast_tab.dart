@@ -14,6 +14,7 @@ import 'i18n_text.dart';
 import 'media_browser.dart';
 import 'player_screen.dart';
 import 'tv_apps_screen.dart';
+import 'palette.dart';
 
 /// Accueil : lien, recopie d'écran, télécommande, diffusion créative,
 /// transfert de fichiers, vidéos / musique / photos, APK, apps de la TV.
@@ -55,9 +56,9 @@ class CastTab extends StatelessWidget {
               _MirrorStep(2, trf('Dans la liste, touche « {tv} ». La TV affiche l\'écran du téléphone en quelques secondes.', {'tv': tv})),
               const _MirrorStep(3, 'Pour arrêter : notification « Caster » › Déconnecter, ou reviens ici.'),
               const SizedBox(height: 8),
-              const Text(
+               Text(
                 'Astuce : sur Xiaomi, la vignette « Caster » est aussi dans le centre de contrôle (glisser depuis le haut).',
-                style: TextStyle(fontSize: 12, color: Colors.white60),
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -155,10 +156,10 @@ class CastTab extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           if (AppState.instance.active == null)
-            const Padding(
+             Padding(
               padding: EdgeInsets.only(bottom: 10),
               child: Text('Aucune TV : menu ⋮ › Mes TV pour en ajouter une.',
-                  style: TextStyle(color: Colors.white60)),
+                  style: TextStyle(color: AppColors.muted)),
             ),
           if (service.current != null)
             Card(
@@ -320,7 +321,7 @@ class _Tile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Material(
-          color: const Color(0xFF1A1C22),
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(18),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
@@ -362,7 +363,7 @@ class _Wide extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Material(
-          color: const Color(0xFF1A1C22),
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(18),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),

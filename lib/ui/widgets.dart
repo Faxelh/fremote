@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../services/app_state.dart';
 import 'i18n_text.dart';
+import 'palette.dart';
 
 /// Bouton rond de télécommande. Si [repeat] est vrai, maintenir le doigt
 /// répète la touche (pratique pour le volume).
@@ -60,7 +61,7 @@ class _TvButtonState extends State<TvButton> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final button = Material(
-      color: widget.color ?? const Color(0xFF1C1E24),
+      color: widget.color ?? AppColors.key,
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -116,7 +117,7 @@ class Rocker extends StatelessWidget {
       width: 66 * scale,
       padding: EdgeInsets.symmetric(vertical: 6 * scale),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1E24),
+        color: AppColors.key,
         borderRadius: BorderRadius.circular(34 * scale),
       ),
       child: Column(
@@ -257,7 +258,7 @@ class _VolumeOverlayState extends State<VolumeOverlay> {
                     child: LinearProgressIndicator(
                       value: level / max,
                       minHeight: 6,
-                      backgroundColor: Colors.white24,
+                      backgroundColor: AppColors.faint,
                       color: scheme.primary,
                     ),
                   ),
