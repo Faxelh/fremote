@@ -23,6 +23,7 @@ FRemote utilise le même protocole que l'app officielle Google TV (*Android TV R
 - 📡 **Caster** : vidéos, musique et photos du téléphone (lecture, pause, avance, file d'attente, diaporama) et **liens** (YouTube s'ouvre dans l'app YouTube, liens mp4/m3u8/mp3 dans le lecteur Cast)
 - 📦 **Installer un APK** : envoi du fichier du téléphone vers la TV et installation lancée depuis FRemote
 - 🗂️ **Apps de la TV** : liste des apps installées, ouvrir, forcer l'arrêt, désinstaller
+- 🔄 **Mises à jour intégrées** : chaque compilation publie l'APK et l'IPA dans *Releases* ; FRemote propose la nouvelle version (Android : installation directe ; iPhone : SideStore/AltStore ou IPA pour Sideloadly)
 
 > L'installation d'APK et la gestion des apps utilisent le débogage ADB de la TV (à activer une fois dans *Options pour les développeurs*). FRemote guide l'activation.
 
@@ -49,12 +50,10 @@ Le workflow `.github/workflows/build.yml` compile tout sur GitHub :
 - à chaque push sur `main`, ou à la main via **Actions › Build FRemote › Run workflow**
 - les fichiers sont dans **Artifacts** en bas de la page du build (FRemote-android, FRemote-ios)
 
-**Release** : pousse un tag pour publier l'APK et l'IPA dans *Releases* (plus simple à télécharger depuis le téléphone) :
+**Releases** : chaque compilation publie automatiquement `android-NUMÉRO` (APK) et `ios-NUMÉRO` (IPA), ainsi que la source SideStore/AltStore :
+`https://github.com/Faxelh/fremote/releases/download/ios-source/source.json`
 
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
+Les nouveautés affichées viennent de `NOUVEAUTES.md`.
 
 ## Installer
 

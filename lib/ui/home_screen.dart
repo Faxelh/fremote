@@ -11,6 +11,7 @@ import 'keyboard_sheet.dart';
 import 'pairing_dialog.dart';
 import 'remote_tab.dart';
 import 'touchpad_tab.dart';
+import 'update_ui.dart';
 import 'widgets.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -34,6 +35,8 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     if (app.status == ConnStatus.noTv) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openDevices());
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => checkForUpdateOnStart(context));
     }
   }
 
@@ -145,6 +148,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 tooltip: 'Saisie rapide (clavier du téléphone)',
                 icon: const Icon(Icons.edit_note),
                 onPressed: _openKeyboard,
+              ),
+              PopupMenuButton<String>(
+                onSelected: (v) {
+                  if (v == 'tv') _openDevices();
+                  if (v == 'maj') {
+                    Navigator.push(context,
+                        MaterialPageRoute<void>(builder: (_) => const UpdateScreen()));
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'tv', child: Text('Mes TV')),
+                  PopupMenuItem(value: 'maj', child: Text('Mises à jour')),
+                ],
               ),
             ],
           ),
