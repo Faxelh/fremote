@@ -1,3 +1,7 @@
+Fremote 2.0.2
+- Écran tactile : les touchers passent enfin. L'image arrive en PNG brut et les commandes ADB sont servies dans l'ordre d'arrivée
+- Un toucher qui échoue le dit en français, en quelques secondes, au lieu d'attendre 45 s
+
 Fremote 2.0.1
 - iPhone : l'écran tactile dit maintenant que l'ADB manque, au lieu d'une erreur technique
 - Écran tactile : pincement à deux doigts pour agrandir, mode plein écran, image conservée pendant le rafraîchissement

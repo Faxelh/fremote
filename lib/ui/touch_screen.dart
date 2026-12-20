@@ -29,6 +29,7 @@ class _TouchScreenState extends State<TouchScreen> {
   int _largeur = 0;
   int _hauteur = 0;
   bool _charge = false;
+  bool _envoi = false;
   bool _auto = true;
   bool _pleinEcran = false;
   String? _erreur;
@@ -48,7 +49,9 @@ class _TouchScreenState extends State<TouchScreen> {
   }
 
   Future<void> _rafraichir() async {
-    if (_charge) return;
+    // Jamais deux opérations ADB d'affilée : elles font la queue et finissent
+    // par dépasser le délai de garde.
+    if (_charge || _envoi) return;
     setState(() {
       _charge = true;
       _erreur = null;
@@ -92,12 +95,19 @@ class _TouchScreenState extends State<TouchScreen> {
     if (_largeur == 0 || _hauteur == 0) return;
     final x = (local.dx / vue.width * _largeur).round().clamp(0, _largeur - 1);
     final y = (local.dy / vue.height * _hauteur).round().clamp(0, _hauteur - 1);
+    if (_envoi) return;
     HapticFeedback.selectionClick();
+    setState(() {
+      _envoi = true;
+      _erreur = null;
+    });
     try {
       await adb.tap(x, y);
     } catch (e) {
       if (mounted) setState(() => _erreur = '$e');
       return;
+    } finally {
+      if (mounted) setState(() => _envoi = false);
     }
     await _apresAction();
   }
@@ -106,12 +116,19 @@ class _TouchScreenState extends State<TouchScreen> {
     if (_largeur == 0 || _hauteur == 0) return;
     int px(double v) => (v / vue.width * _largeur).round().clamp(0, _largeur - 1);
     int py(double v) => (v / vue.height * _hauteur).round().clamp(0, _hauteur - 1);
+    if (_envoi) return;
     HapticFeedback.selectionClick();
+    setState(() {
+      _envoi = true;
+      _erreur = null;
+    });
     try {
       await adb.swipe(px(de.dx), py(de.dy), px(vers.dx), py(vers.dy), 220);
     } catch (e) {
       if (mounted) setState(() => _erreur = '$e');
       return;
+    } finally {
+      if (mounted) setState(() => _envoi = false);
     }
     await _apresAction();
   }
@@ -161,7 +178,7 @@ class _TouchScreenState extends State<TouchScreen> {
                   style: TextStyle(
                       fontSize: 12, color: Theme.of(context).colorScheme.error)),
             ),
-          if (_charge) const LinearProgressIndicator(minHeight: 2),
+          if (_charge || _envoi) const LinearProgressIndicator(minHeight: 2),
           Expanded(
             child: Center(
               child: _image == null

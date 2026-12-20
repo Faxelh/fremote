@@ -266,7 +266,7 @@ class AdbService extends ChangeNotifier {
       return await conn.shell(cmd, timeout: timeout);
     } on TimeoutException {
       _lost('La TV ne répond plus aux commandes. Reconnecte-toi.');
-      rethrow;
+      throw AdbException('La TV ne répond plus aux commandes. Reconnecte-toi.');
     } on PlatformException catch (e) {
       final m = e.message ?? '';
       // La TV a coupé la session : on se reconnecte et on réessaie une fois.
@@ -374,13 +374,27 @@ class AdbService extends ChangeNotifier {
     }
   }
 
-  /// Image de ce qu'affiche la TV, pour l'écran tactile. Le PNG revient en
-  /// base64 : du texte, qui traverse le canal sans être abîmé.
+  /// Image de ce qu'affiche la TV, pour l'écran tactile. Sur Android elle
+  /// arrive en PNG brut par un flux exec ; sur iPhone, en base64, seul moyen
+  /// de traverser le shell sans abîmer les octets.
   Future<Uint8List> screenshot() async {
     if (!await connect()) {
       throw AdbException(message ??
           'ADB non connecté. Active l\'ADB sur la TV, puis connecte-toi '
           'depuis « Apps de la TV » ou « Installer un APK ».');
+    }
+    if (_useNative) {
+      try {
+        final png = await _native
+            .invokeMethod<Uint8List>('screencap')
+            .timeout(const Duration(seconds: 40));
+        if (png != null && png.length > 100) return png;
+      } on TimeoutException {
+        throw AdbException('La TV met trop de temps à envoyer son écran.');
+      } on PlatformException catch (e) {
+        throw AdbException(e.message ?? 'Capture impossible');
+      }
+      throw AdbException('La TV n\'a pas renvoyé d\'image.');
     }
     final b64 = await _run('screencap -p | base64',
         timeout: const Duration(seconds: 60));
@@ -390,11 +404,17 @@ class AdbService extends ChangeNotifier {
   }
 
   /// Touche l'écran de la TV aux coordonnées données.
-  Future<void> tap(int x, int y) => _shell('input tap $x $y');
+  Future<void> tap(int x, int y) async {
+    if (!await connect()) throw AdbException(message ?? 'Non connecté');
+    await _run('input tap $x $y', timeout: const Duration(seconds: 15));
+  }
 
   /// Glisse d'un point à un autre (durée en millisecondes).
-  Future<void> swipe(int x1, int y1, int x2, int y2, int duree) =>
-      _shell('input swipe $x1 $y1 $x2 $y2 $duree');
+  Future<void> swipe(int x1, int y1, int x2, int y2, int duree) async {
+    if (!await connect()) throw AdbException(message ?? 'Non connecté');
+    await _run('input swipe $x1 $y1 $x2 $y2 $duree',
+        timeout: const Duration(seconds: 15));
+  }
 
   Future<void> refreshApps() async {
     loadingApps = true;

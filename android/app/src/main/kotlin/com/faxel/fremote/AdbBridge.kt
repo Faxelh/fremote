@@ -20,6 +20,8 @@ import java.security.cert.Certificate
 import java.security.cert.CertificateFactory
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.concurrent.Executors
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import java.util.concurrent.TimeUnit
 
 /** Connexion ADB gérée par libadb-android : ADB classique (5555) et débogage sans fil (TLS + appairage). */
@@ -55,7 +57,10 @@ class AdbBridge(messenger: BinaryMessenger) {
 
     /** Une seule opération ADB à la fois : deux flux ouverts en même temps
      *  faisaient tomber la connexion (« connect() must be called first »). */
-    private val adbLock = Object()
+    /** Une seule opération ADB à la fois, et dans l'ordre d'arrivée : sans
+     *  équité, une capture d'écran qui revient sans cesse peut faire attendre
+     *  un simple « input tap » jusqu'au délai de garde. */
+    private val adbLock = ReentrantLock(true)
 
     init {
         channel.setMethodCallHandler { call, result -> handle(call, result) }
@@ -81,12 +86,12 @@ class AdbBridge(messenger: BinaryMessenger) {
         worker.execute {
             try {
                 when (call.method) {
-                    "pair" -> synchronized(adbLock) {
+                    "pair" -> adbLock.withLock {
                         val m = manager(call)
                         ok(result, m.pair(call.argument<String>("host")!!, call.argument<Int>("port")!!,
                             call.argument<String>("code")!!))
                     }
-                    "connect" -> synchronized(adbLock) {
+                    "connect" -> adbLock.withLock {
                         val m = manager(call)
                         val host = call.argument<String>("host")!!
                         val port = call.argument<Int>("port")!!
@@ -108,7 +113,7 @@ class AdbBridge(messenger: BinaryMessenger) {
                         }
                     }
                     "isConnected" -> ok(result, manager?.isConnected == true)
-                    "disconnect" -> synchronized(adbLock) {
+                    "disconnect" -> adbLock.withLock {
                         try {
                             manager?.disconnect()
                         } catch (e: Exception) {
@@ -116,7 +121,7 @@ class AdbBridge(messenger: BinaryMessenger) {
                         connectedTo = null
                         ok(result, true)
                     }
-                    "shell" -> synchronized(adbLock) {
+                    "shell" -> adbLock.withLock {
                         val cmd = "shell:" + call.argument<String>("cmd")!!
                         val seconds = (call.argument<Int>("timeout") ?: 40).toLong()
                         val stream = openStream(cmd)
@@ -131,18 +136,22 @@ class AdbBridge(messenger: BinaryMessenger) {
                         guard.cancel(false)
                         ok(result, out)
                     }
-                    "pushExec" -> synchronized(adbLock) {
+                    "screencap" -> adbLock.withLock {
+                        alive()
+                        ok(result, screencap())
+                    }
+                    "pushExec" -> adbLock.withLock {
                         alive()
                         pushExec(call.argument<String>("local")!!, call.argument<String>("remote")!!,
                             call.argument<Int>("id") ?: 0)
                         ok(result, true)
                     }
-                    "installStream" -> synchronized(adbLock) {
+                    "installStream" -> adbLock.withLock {
                         alive()
                         ok(result, installStream(call.argument<String>("local")!!,
                             call.argument<Int>("id") ?: 0))
                     }
-                    "push" -> synchronized(adbLock) {
+                    "push" -> adbLock.withLock {
                         val m = alive()
                         push(m, call.argument<String>("local")!!, call.argument<String>("remote")!!,
                             call.argument<Int>("id") ?: 0)
@@ -215,6 +224,30 @@ class AdbBridge(messenger: BinaryMessenger) {
     }
 
     /** Copie un fichier sur la TV avec le protocole « sync ». */
+    /**
+     * Image de l'écran de la TV, en PNG brut. Le flux « exec » ne touche pas
+     * aux octets, contrairement au shell : pas besoin de base64.
+     */
+    private fun screencap(): ByteArray {
+        val stream = openStream("exec:screencap -p")
+        val out = ByteArrayOutputStream()
+        val input = stream.openInputStream()
+        val buf = ByteArray(32 * 1024)
+        try {
+            while (true) {
+                val n = input.read(buf, 0, buf.size)
+                if (n < 0) break
+                out.write(buf, 0, n)
+            }
+        } catch (e: Exception) {
+        }
+        try {
+            stream.close()
+        } catch (e: Exception) {
+        }
+        return out.toByteArray()
+    }
+
     /** Recopie le fichier dans le flux, en annonçant la progression. */
     private fun copier(file: File, out: java.io.OutputStream, id: Int) {
         val total = file.length().coerceAtLeast(1)
