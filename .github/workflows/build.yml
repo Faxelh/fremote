@@ -65,9 +65,14 @@ jobs:
 
       - name: Compiler l'APK
         run: |
-          flutter build apk --release \
-            --build-name="$APP_VERSION" --build-number="$APP_BUILD" \
-            --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD"
+          # Maven renvoie parfois « 429 Too Many Requests » : on réessaie.
+          for essai in 1 2 3; do
+            flutter build apk --release \
+              --build-name="$APP_VERSION" --build-number="$APP_BUILD" \
+              --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD" && break
+            echo "Essai $essai échoué, nouvelle tentative dans 60 s…"
+            sleep 60
+          done
           cp build/app/outputs/flutter-apk/app-release.apk Fremote.apk
 
       - uses: actions/upload-artifact@v4
@@ -126,9 +131,13 @@ jobs:
 
       - name: Compiler l'IPA
         run: |
-          flutter build ios --release --no-codesign \
-            --build-name="$APP_VERSION" --build-number="$APP_BUILD" \
-            --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD"
+          for essai in 1 2 3; do
+            flutter build ios --release --no-codesign \
+              --build-name="$APP_VERSION" --build-number="$APP_BUILD" \
+              --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD" && break
+            echo "Essai $essai échoué, nouvelle tentative dans 60 s…"
+            sleep 60
+          done
           rm -rf build/ipa && mkdir -p build/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
           cd build/ipa && zip -qry ../../Fremote.ipa Payload
