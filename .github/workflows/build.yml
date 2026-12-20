@@ -55,7 +55,12 @@ jobs:
       - name: Générer les fichiers natifs manquants
         run: flutter create --platforms=android,ios --org com.faxel --project-name fremote .
       - name: Réglages iOS (réseau local + Bonjour)
-        run: bash tool/patch_ios.sh
+        run: |
+          PLIST=ios/Runner/Info.plist
+          plutil -replace NSLocalNetworkUsageDescription -string "FRemote utilise le réseau local pour trouver et contrôler ta Google TV." "$PLIST"
+          plutil -replace NSBonjourServices -json '["_androidtvremote2._tcp"]' "$PLIST"
+          plutil -replace CFBundleDisplayName -string "FRemote" "$PLIST"
+          plutil -lint "$PLIST"
       - name: Dépendances
         run: flutter pub get
       - name: Compiler l'IPA
