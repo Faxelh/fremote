@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../services/cast_service.dart';
 import '../services/history_store.dart';
 import 'player_screen.dart';
+import 'i18n_text.dart';
+import '../services/i18n.dart';
 
 /// Historique et favoris.
 class HistoryScreen extends StatefulWidget {
@@ -55,7 +57,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             actions: [
               if (!widget.bookmarks && list.isNotEmpty)
                 IconButton(
-                  tooltip: 'Effacer l\'historique',
+                  tooltip: tr('Effacer l\'historique'),
                   icon: const Icon(Icons.delete_sweep_outlined),
                   onPressed: store.clearHistory,
                 ),

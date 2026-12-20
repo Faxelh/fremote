@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../services/app_state.dart';
 import '../services/models.dart';
 import 'apk_install.dart';
 import 'tv_apps_screen.dart';
+import 'i18n_text.dart';
+import '../services/i18n.dart';
 
 class AppsTab extends StatelessWidget {
   const AppsTab({super.key});
@@ -25,15 +27,15 @@ class AppsTab extends StatelessWidget {
           children: [
             TextField(
               controller: name,
-              decoration: const InputDecoration(labelText: 'Nom (ex. Canal+)'),
+              decoration: InputDecoration(labelText: tr('Nom (ex. Canal+)')),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: link,
               keyboardType: TextInputType.url,
               autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'Lien (ex. https://… ou appli://)',
+              decoration: InputDecoration(
+                labelText: tr('Lien (ex. https://… ou appli://)'),
               ),
             ),
             const SizedBox(height: 8),

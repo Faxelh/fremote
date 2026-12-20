@@ -22,6 +22,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   static final AppState instance = AppState._();
 
   static const _channel = MethodChannel('fremote/actions');
+  static const _system = MethodChannel('fremote/system');
   static const pairingPort = 6467;
 
   late SharedPreferences _prefs;
@@ -39,6 +40,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Clavier : true = touches (plus fiable), false = texte (IME).
   bool keysMode = true;
+
+  /// Boutons de volume du téléphone → volume de la TV (Android).
+  bool volumeKeys = true;
   String? message;
 
   /// Émis quand la TV demande le clavier ou via un raccourci.
@@ -59,6 +63,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     activeId = _prefs.getString('activeTv');
     deviceName = _prefs.getString('deviceName') ?? 'FRemote';
     keysMode = _prefs.getBool('keysMode') ?? true;
+    volumeKeys = _prefs.getBool('volumeKeys') ?? true;
     if (active == null && tvs.isNotEmpty) activeId = tvs.first.id;
     final appsJson = _prefs.getString('apps');
     apps = appsJson == null
@@ -75,6 +80,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _setupQuickActions();
     _setupPlatformActions();
+    _setupVolumeKeys();
     if (active?.paired == true) unawaited(connect());
   }
 
@@ -273,6 +279,26 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setDeviceName(String name) async {
     deviceName = name.trim().isEmpty ? 'FRemote' : name.trim();
     await _prefs.setString('deviceName', deviceName);
+    notifyListeners();
+  }
+
+  void _setupVolumeKeys() {
+    if (!Platform.isAndroid) return;
+    _system.setMethodCallHandler((call) async {
+      if (call.method == 'volumeKey') {
+        await sendKey(call.arguments == 'up' ? TvKey.volumeUp : TvKey.volumeDown);
+      }
+      return null;
+    });
+    _system.invokeMethod<void>('setVolumeKeys', volumeKeys).catchError((Object _) {});
+  }
+
+  Future<void> setVolumeKeys(bool v) async {
+    volumeKeys = v;
+    await _prefs.setBool('volumeKeys', v);
+    if (Platform.isAndroid) {
+      await _system.invokeMethod<void>('setVolumeKeys', v).catchError((Object _) {});
+    }
     notifyListeners();
   }
 

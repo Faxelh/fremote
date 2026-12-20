@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../services/app_state.dart';
 import '../services/discovery.dart';
 import '../services/models.dart';
 import 'pairing_dialog.dart';
+import 'i18n_text.dart';
+import '../services/i18n.dart';
 
 class DevicesScreen extends StatefulWidget {
   const DevicesScreen({super.key});
@@ -48,13 +50,13 @@ class _DevicesScreenState extends State<DevicesScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom')),
+            TextField(controller: name, decoration: InputDecoration(labelText: tr('Nom'))),
             const SizedBox(height: 8),
             TextField(
               controller: ip,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Adresse IP (ex. 192.168.1.25)',
+              decoration: InputDecoration(
+                labelText: tr('Adresse IP (ex. 192.168.1.25)'),
               ),
             ),
             const SizedBox(height: 8),
@@ -104,7 +106,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
         title: const Text('Mes TV'),
         actions: [
           IconButton(
-            tooltip: 'Relancer la recherche',
+            tooltip: tr('Relancer la recherche'),
             icon: const Icon(Icons.refresh),
             onPressed: discovery.start,
           ),

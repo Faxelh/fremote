@@ -1,12 +1,13 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import 'services/app_state.dart';
+import 'services/i18n.dart';
+import 'ui/i18n_text.dart';
 import 'ui/home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await LocaleService.instance.load();
   await AppState.instance.init();
   runApp(const FRemoteApp());
 }
@@ -32,6 +33,7 @@ class FRemoteApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFF0B0C0F),
       ),
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: seed),
+      builder: (context, child) => LocaleScope(child: child ?? const SizedBox()),
       home: const HomeScreen(),
     );
   }

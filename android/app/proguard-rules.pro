@@ -1,0 +1,12 @@
+# libadb-android, Conscrypt, Spake2, BouncyCastle (ADB sans fil)
+-keep class io.github.muntashirakon.** { *; }
+-keep class org.conscrypt.** { *; }
+-keep class org.bouncycastle.** { *; }
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn com.android.org.conscrypt.**
+-dontwarn sun.security.**
+-dontwarn javax.naming.**
+-dontwarn org.slf4j.**
+-dontwarn com.google.errorprone.annotations.**

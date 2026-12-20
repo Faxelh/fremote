@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.KeyEvent
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -13,11 +14,27 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var initialAction: String? = null
+    private var adb: AdbBridge? = null
+    private var system: MethodChannel? = null
+
+    /** Boutons de volume du téléphone → volume de la TV (si activé dans FRemote). */
+    var volumeKeysToTv = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         initialAction = actionFrom(intent)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        adb = AdbBridge(messenger)
+        val sys = MethodChannel(messenger, "fremote/system")
+        sys.setMethodCallHandler { call, result ->
+            if (call.method == "setVolumeKeys") {
+                volumeKeysToTv = call.arguments as? Boolean ?: false
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
+        system = sys
 
         // Raccourcis et widget d'écran d'accueil
         val ch = MethodChannel(messenger, "fremote/actions")
@@ -83,6 +100,18 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (volumeKeysToTv &&
+            (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                system?.invokeMethod("volumeKey", if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP) "up" else "down")
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {

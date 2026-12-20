@@ -1,0 +1,199 @@
+package com.faxel.fremote
+
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.github.muntashirakon.adb.AbsAdbConnectionManager
+import io.github.muntashirakon.adb.AdbStream
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.KeyFactory
+import java.security.PrivateKey
+import java.security.cert.Certificate
+import java.security.cert.CertificateFactory
+import java.security.spec.PKCS8EncodedKeySpec
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** Connexion ADB gérée par libadb-android : ADB classique (5555) et débogage sans fil (TLS + appairage). */
+class FRemoteAdbManager(certPem: String, keyPem: String, private val name: String) : AbsAdbConnectionManager() {
+    private val key: PrivateKey
+    private val cert: Certificate
+
+    init {
+        setApi(30)
+        setTimeout(60, TimeUnit.SECONDS)
+        cert = CertificateFactory.getInstance("X.509")
+            .generateCertificate(ByteArrayInputStream(certPem.toByteArray()))
+        val body = keyPem.lines().filter { !it.startsWith("-----") }.joinToString("")
+        key = KeyFactory.getInstance("RSA")
+            .generatePrivate(PKCS8EncodedKeySpec(Base64.decode(body, Base64.DEFAULT)))
+    }
+
+    override fun getPrivateKey(): PrivateKey = key
+    override fun getCertificate(): Certificate = cert
+    override fun getDeviceName(): String = name
+}
+
+class AdbBridge(messenger: BinaryMessenger) {
+    private val channel = MethodChannel(messenger, "fremote/adb")
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private var manager: FRemoteAdbManager? = null
+
+    init {
+        channel.setMethodCallHandler { call, result -> handle(call, result) }
+    }
+
+    private fun ok(result: MethodChannel.Result, value: Any?) = main.post { result.success(value) }
+    private fun fail(result: MethodChannel.Result, e: Throwable) =
+        main.post { result.error("adb", e.message ?: e.javaClass.simpleName, e.javaClass.simpleName) }
+
+    private fun manager(call: MethodCall): FRemoteAdbManager {
+        val m = manager
+        if (m != null) return m
+        val created = FRemoteAdbManager(
+            call.argument<String>("cert")!!,
+            call.argument<String>("key")!!,
+            call.argument<String>("name") ?: "FRemote",
+        )
+        manager = created
+        return created
+    }
+
+    private fun handle(call: MethodCall, result: MethodChannel.Result) {
+        worker.execute {
+            try {
+                when (call.method) {
+                    "pair" -> {
+                        val m = manager(call)
+                        ok(result, m.pair(call.argument<String>("host")!!, call.argument<Int>("port")!!,
+                            call.argument<String>("code")!!))
+                    }
+                    "connect" -> {
+                        val m = manager(call)
+                        if (m.isConnected) {
+                            ok(result, true)
+                        } else {
+                            ok(result, m.connect(call.argument<String>("host")!!, call.argument<Int>("port")!!))
+                        }
+                    }
+                    "isConnected" -> ok(result, manager?.isConnected == true)
+                    "disconnect" -> {
+                        try {
+                            manager?.disconnect()
+                        } catch (e: Exception) {
+                        }
+                        ok(result, true)
+                    }
+                    "shell" -> {
+                        val m = manager ?: throw IllegalStateException("Non connecté")
+                        val stream = m.openStream("shell:" + call.argument<String>("cmd")!!)
+                        ok(result, readAll(stream))
+                    }
+                    "push" -> {
+                        val m = manager ?: throw IllegalStateException("Non connecté")
+                        push(m, call.argument<String>("local")!!, call.argument<String>("remote")!!,
+                            call.argument<Int>("id") ?: 0)
+                        ok(result, true)
+                    }
+                    else -> main.post { result.notImplemented() }
+                }
+            } catch (e: Throwable) {
+                fail(result, e)
+            }
+        }
+    }
+
+    private fun readAll(stream: AdbStream): String {
+        val out = ByteArrayOutputStream()
+        val input = stream.openInputStream()
+        val buf = ByteArray(8192)
+        try {
+            while (true) {
+                val n = input.read(buf, 0, buf.size)
+                if (n < 0) break
+                out.write(buf, 0, n)
+            }
+        } catch (e: Exception) {
+        }
+        try {
+            stream.close()
+        } catch (e: Exception) {
+        }
+        return out.toString("UTF-8")
+    }
+
+    private fun header(id: String, value: Int): ByteArray {
+        val b = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
+        b.put(id.toByteArray(Charsets.US_ASCII))
+        b.putInt(value)
+        return b.array()
+    }
+
+    /** Copie un fichier sur la TV avec le protocole « sync ». */
+    private fun push(m: FRemoteAdbManager, local: String, remote: String, id: Int) {
+        val file = File(local)
+        val total = file.length().coerceAtLeast(1)
+        val stream = m.openStream("sync:")
+        val out = stream.openOutputStream()
+        val input = stream.openInputStream()
+        val spec = "$remote,33188".toByteArray(Charsets.UTF_8)
+        out.write(header("SEND", spec.size) + spec)
+        out.flush()
+        val buf = ByteArray(64 * 1024)
+        var sent = 0L
+        var lastPct = -1
+        FileInputStream(file).use { fis ->
+            while (true) {
+                val n = fis.read(buf)
+                if (n <= 0) break
+                out.write(header("DATA", n) + buf.copyOf(n))
+                sent += n
+                val pct = (sent * 100 / total).toInt()
+                if (pct != lastPct) {
+                    lastPct = pct
+                    main.post { channel.invokeMethod("progress", mapOf("id" to id, "value" to sent.toDouble() / total)) }
+                }
+            }
+        }
+        out.write(header("DONE", (System.currentTimeMillis() / 1000).toInt()))
+        out.flush()
+        val res = ByteArray(8)
+        var got = 0
+        while (got < 8) {
+            val n = input.read(res, got, 8 - got)
+            if (n < 0) break
+            got += n
+        }
+        val tag = String(res, 0, 4, Charsets.US_ASCII)
+        if (tag == "FAIL") {
+            val len = ByteBuffer.wrap(res, 4, 4).order(ByteOrder.LITTLE_ENDIAN).int
+            val msg = ByteArray(len)
+            var r = 0
+            while (r < len) {
+                val n = input.read(msg, r, len - r)
+                if (n < 0) break
+                r += n
+            }
+            try {
+                stream.close()
+            } catch (e: Exception) {
+            }
+            throw IllegalStateException("Copie refusée : " + String(msg, Charsets.UTF_8))
+        }
+        out.write(header("QUIT", 0))
+        out.flush()
+        try {
+            stream.close()
+        } catch (e: Exception) {
+        }
+    }
+}

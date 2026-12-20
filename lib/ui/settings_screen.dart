@@ -1,10 +1,14 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
+
+import 'package:flutter/material.dart' hide Text;
 
 import '../services/app_state.dart';
 import '../services/updater.dart';
 import 'devices_screen.dart';
 import 'help_screen.dart';
 import 'update_ui.dart';
+import 'i18n_text.dart';
+import '../services/i18n.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -19,7 +23,7 @@ class SettingsScreen extends StatelessWidget {
         content: TextField(
           controller: c,
           autofocus: true,
-          decoration: const InputDecoration(helperText: 'Nom affiché par la TV pour ce téléphone'),
+          decoration: InputDecoration(helperText: tr('Nom affiché par la TV pour ce téléphone')),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
@@ -30,11 +34,36 @@ class SettingsScreen extends StatelessWidget {
     if (ok == true) await app.setDeviceName(c.text);
   }
 
+  Future<void> _pickLanguage(BuildContext context) async {
+    final loc = LocaleService.instance;
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Langue'),
+        children: [
+          for (final l in languages)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, l.code),
+              child: Row(
+                children: [
+                  Icon(l.code == loc.choice ? Icons.radio_button_checked : Icons.radio_button_off,
+                      size: 20),
+                  const SizedBox(width: 12),
+                  Text(l.name),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (code != null) await loc.set(code);
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppState.instance;
     return ListenableBuilder(
-      listenable: app,
+      listenable: Listenable.merge([app, LocaleService.instance]),
       builder: (context, _) => Scaffold(
         appBar: AppBar(title: const Text('Réglages')),
         body: ListView(
@@ -63,6 +92,24 @@ class SettingsScreen extends StatelessWidget {
                   : 'Mode texte : tout est envoyé comme texte saisi (selon les apps).'),
               value: app.keysMode,
               onChanged: app.setKeysMode,
+            ),
+            if (Platform.isAndroid)
+              SwitchListTile(
+                secondary: const Icon(Icons.volume_up_outlined),
+                title: const Text('Boutons de volume → TV'),
+                subtitle: const Text('Les boutons de volume du téléphone règlent le volume de la TV.'),
+                value: app.volumeKeys,
+                onChanged: app.setVolumeKeys,
+              ),
+            ListTile(
+              leading: const Icon(Icons.translate),
+              title: const Text('Langue'),
+              subtitle: Text(languages
+                  .firstWhere((l) => l.code == LocaleService.instance.choice,
+                      orElse: () => languages.first)
+                  .name),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _pickLanguage(context),
             ),
             const Divider(),
             ListTile(

@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
 import 'widgets.dart';
+import 'i18n_text.dart';
 
 /// Pavé tactile : glisser = flèches, toucher = OK, appui long = OK maintenu.
 class TouchpadTab extends StatefulWidget {

@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
+import 'i18n_text.dart';
+import '../services/i18n.dart';
 
 /// Clavier : tu tapes sur le téléphone, le texte arrive dans le champ actif
 /// de la TV (recherche YouTube, Netflix, identifiants…).
@@ -76,7 +78,7 @@ class _KeyboardSheetState extends State<_KeyboardSheet> {
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _send(thenEnter: true),
             decoration: InputDecoration(
-              hintText: 'Tape ta recherche…',
+              hintText: tr('Tape ta recherche…'),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               suffixIcon: IconButton(
                 icon: const Icon(Icons.clear),
@@ -88,7 +90,7 @@ class _KeyboardSheetState extends State<_KeyboardSheet> {
           Row(
             children: [
               IconButton.filledTonal(
-                tooltip: 'Effacer un caractère sur la TV',
+                tooltip: tr('Effacer un caractère sur la TV'),
                 onPressed: () => app.sendKey(TvKey.del),
                 icon: const Icon(Icons.backspace_outlined),
               ),

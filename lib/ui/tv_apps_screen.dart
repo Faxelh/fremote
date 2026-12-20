@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+
+import '../services/app_state.dart';
+import '../services/i18n.dart';
+import 'i18n_text.dart';
 
 import '../services/adb_service.dart';
 import 'apk_install.dart';
@@ -17,7 +21,9 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
   @override
   void initState() {
     super.initState();
-    if (!adb.connected && adb.status != AdbStatus.connecting) adb.connect();
+    adb.loadPort().then((_) {
+      if (!adb.connected && adb.status != AdbStatus.connecting) adb.connect();
+    });
   }
 
   void _snack(String text) {
@@ -87,6 +93,97 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
     }
   }
 
+  Future<void> _editPort() async {
+    final c = TextEditingController(text: '${adb.port}');
+    final v = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Port ADB'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: c,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Débogage sans fil : le port affiché sous « Adresse IP et port » (ex. 35449). '
+              'Il change à chaque activation. ADB classique : 5555.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, int.tryParse(c.text.trim())),
+              child: const Text('OK')),
+        ],
+      ),
+    );
+    if (v != null && v > 0 && v < 65536) await adb.setPort(v);
+  }
+
+  Future<void> _pairDialog() async {
+    final tvHost = AppState.instance.active?.host ?? '';
+    final hostC = TextEditingController(text: tvHost);
+    final portC = TextEditingController();
+    final codeC = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Associer avec un code'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Sur la TV : Débogage sans fil › « Associer l\'appareil avec un code d\'association ». '
+                'Recopie l\'adresse, le port et le code affichés.',
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: hostC,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: tr('Adresse IP')),
+              ),
+              TextField(
+                controller: portC,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: tr('Port d\'association')),
+              ),
+              TextField(
+                controller: codeC,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: InputDecoration(labelText: tr('Code d\'association (6 chiffres)')),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Associer')),
+        ],
+      ),
+    );
+    final pairPort = int.tryParse(portC.text.trim());
+    if (ok != true || pairPort == null || codeC.text.trim().isEmpty) return;
+    final done = await adb.pair(hostC.text.trim(), pairPort, codeC.text.trim());
+    if (!mounted) return;
+    if (done) {
+      _snack(tr('Association réussie ✅ Indique maintenant le port de connexion, puis Connecter.'));
+      await _editPort();
+      if (mounted) await adb.connect();
+    }
+  }
+
   Widget _setup() {
     final waiting = adb.status == AdbStatus.waitingApproval;
     final connecting = adb.status == AdbStatus.connecting;
@@ -103,24 +200,40 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
         const SizedBox(height: 12),
         if (waiting)
           const Text(
-            'La TV affiche « Autoriser le débogage ? ». Coche « Toujours autoriser depuis cet ordinateur » puis choisis Autoriser.',
+            'La TV affiche « Autoriser le débogage ? ». Coche « Toujours autoriser » puis choisis Autoriser.',
             textAlign: TextAlign.center,
           )
         else ...[
           const Text(
-            'Pour installer des APK et gérer les apps, FRemote utilise le débogage ADB de la TV. À faire une seule fois :',
+            'Pour installer des APK, transférer des fichiers et gérer les apps, FRemote utilise le débogage ADB de la TV. À faire une seule fois :',
           ),
           const SizedBox(height: 12),
-          const _Step(1, 'Sur la TV : Paramètres › Système › À propos.'),
-          const _Step(2, 'Clique 7 fois sur « Build du système d\'exploitation Android TV » jusqu\'au message « Vous êtes développeur ».'),
-          const _Step(3, 'Reviens dans Système › Options pour les développeurs et active « Débogage USB » (et « Débogage ADB réseau » s\'il existe).'),
-          const _Step(4, 'Appuie sur Connecter ci-dessous puis accepte la demande sur la TV.'),
+          const _Step(1, 'Sur la TV : Paramètres › Système › À propos, clique 7 fois sur « Build ».'),
+          const _Step(2, 'Système › Options pour les développeurs : active « Débogage USB » puis « Débogage sans fil ».'),
+          const _Step(3, 'Ouvre « Débogage sans fil » › « Associer l\'appareil avec un code », puis appuie sur « Associer avec un code » ici.'),
+          const _Step(4, 'Indique le port affiché sous « Adresse IP et port » (ex. 35449) et appuie sur Connecter.'),
         ],
         if (adb.status == AdbStatus.error && adb.message != null) ...[
           const SizedBox(height: 12),
           Text(adb.message!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.settings_ethernet),
+            title: Text('${AppState.instance.active?.host ?? '?'} : ${adb.port}'),
+            subtitle: const Text('Adresse et port de connexion ADB'),
+            trailing: const Icon(Icons.edit),
+            onTap: _editPort,
+          ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: connecting || waiting ? null : _pairDialog,
+          icon: const Icon(Icons.qr_code_2),
+          label: const Text('Associer avec un code'),
+        ),
+        const SizedBox(height: 8),
         FilledButton.icon(
           onPressed: connecting || waiting ? null : adb.connect,
           icon: connecting || waiting
@@ -142,7 +255,7 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
           actions: [
             if (adb.connected)
               IconButton(
-                tooltip: 'Actualiser',
+                tooltip: tr('Actualiser'),
                 icon: const Icon(Icons.refresh),
                 onPressed: adb.refreshApps,
               ),
@@ -175,7 +288,7 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
                           title: Text(app.label),
                           subtitle: Text(app.package, maxLines: 1, overflow: TextOverflow.ellipsis),
                           trailing: IconButton(
-                            tooltip: 'Ouvrir',
+                            tooltip: tr('Ouvrir'),
                             icon: const Icon(Icons.play_circle_outline),
                             onPressed: () async {
                               try {

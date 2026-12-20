@@ -30,8 +30,8 @@ class RemoteConnection {
     this.port = 6466,
   });
 
-  /// PING | KEY | IME | VOICE | POWER | VOLUME | APP_LINK
-  static const features = 1 | 2 | 4 | 8 | 32 | 64 | 512;
+  /// PING | KEY | IME | POWER | VOLUME | APP_LINK (la voix passe par l'Assistant FRemote)
+  static const features = 1 | 2 | 4 | 32 | 64 | 512;
   static const _voiceFeature = 8;
 
   /// Nom affiché par la TV pour ce téléphone.
@@ -52,6 +52,9 @@ class RemoteConnection {
   int volumeMax = 0;
   bool muted = false;
 
+  /// Texte du champ de saisie actif sur la TV (synchronisé).
+  String fieldText = '';
+  String fieldLabel = '';
   int _imeCounter = 0;
   int _fieldCounter = 0;
   bool _hasImeCounter = false;
@@ -127,7 +130,13 @@ class RemoteConnection {
       final pkg = app?.strOf(12) ?? '';
       if (pkg.isNotEmpty) currentApp = pkg;
       _imeCounter = app?.intOf(1) ?? 0;
-      _fieldCounter = inject.msg(2)?.intOf(1) ?? 0;
+      final status = inject.msg(2);
+      _fieldCounter = status?.intOf(1) ?? 0;
+      if (status != null) {
+        fieldText = status.strOf(2);
+        final label = status.strOf(6);
+        if (label.isNotEmpty) fieldLabel = label;
+      }
       _hasImeCounter = _imeCounter != 0;
       _hasFieldCounter = _fieldCounter != 0;
       onChanged?.call();
@@ -135,11 +144,22 @@ class RemoteConnection {
       final b = m.msg(_fImeBatchEdit)!;
       if (!_hasImeCounter) _imeCounter = b.intOf(1);
       if (!_hasFieldCounter) _fieldCounter = b.intOf(2);
+      final edits = b.msgs(3);
+      if (edits.isNotEmpty) {
+        final obj = edits.last.msg(2);
+        if (obj != null) {
+          fieldText = obj.strOf(3);
+          onChanged?.call();
+        }
+      }
     } else if (m.has(_fImeShowRequest)) {
       final status = m.msg(_fImeShowRequest)!.msg(2);
       if (status != null) {
         _fieldCounter = status.intOf(1);
         _hasFieldCounter = true;
+        fieldText = status.strOf(2);
+        final label = status.strOf(6);
+        if (label.isNotEmpty) fieldLabel = label;
       }
       onImeRequest?.call();
     } else if (m.has(_fVoiceBegin)) {

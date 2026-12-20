@@ -1,9 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../services/app_state.dart';
+import 'i18n_text.dart';
 
 /// Bouton rond de télécommande. Si [repeat] est vrai, maintenir le doigt
 /// répète la touche (pratique pour le volume).
@@ -99,8 +100,10 @@ class Rocker extends StatelessWidget {
     required this.onDown,
     this.upIcon = Icons.add,
     this.downIcon = Icons.remove,
+    this.scale = 1,
   });
 
+  final double scale;
   final String label;
   final VoidCallback onUp;
   final VoidCallback onDown;
@@ -110,18 +113,18 @@ class Rocker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 66,
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      width: 66 * scale,
+      padding: EdgeInsets.symmetric(vertical: 6 * scale),
       decoration: BoxDecoration(
         color: const Color(0xFF1C1E24),
-        borderRadius: BorderRadius.circular(34),
+        borderRadius: BorderRadius.circular(34 * scale),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TvButton(icon: upIcon, onPressed: onUp, size: 54, color: Colors.transparent, repeat: true),
+          TvButton(icon: upIcon, onPressed: onUp, size: 54 * scale, color: Colors.transparent, repeat: true),
           Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-          TvButton(icon: downIcon, onPressed: onDown, size: 54, color: Colors.transparent, repeat: true),
+          TvButton(icon: downIcon, onPressed: onDown, size: 54 * scale, color: Colors.transparent, repeat: true),
         ],
       ),
     );

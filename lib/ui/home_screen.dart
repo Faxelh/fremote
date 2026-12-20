@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../services/app_state.dart';
 import 'apps_tab.dart';
@@ -15,6 +15,8 @@ import 'history_screen.dart';
 import 'settings_screen.dart';
 import 'update_ui.dart';
 import 'widgets.dart';
+import 'i18n_text.dart';
+import '../services/i18n.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -83,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: app,
+      listenable: Listenable.merge([app, LocaleService.instance]),
       builder: (context, _) {
         final tv = app.active;
         final conn = app.connection;
@@ -147,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               IconButton(
-                tooltip: 'Saisie rapide (clavier du téléphone)',
+                tooltip: tr('Saisie rapide (clavier du téléphone)'),
                 icon: const Icon(Icons.edit_note),
                 onPressed: _openKeyboard,
               ),
@@ -185,7 +187,10 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               StatusBanner(onPair: _pairActive, onAddTv: _openDevices),
               Expanded(
-                child: IndexedStack(
+                child: Center(
+                  child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: IndexedStack(
                   index: _tab,
                   children: [
                     CastTab(onOpenRemote: () => setState(() => _tab = 1)),
@@ -195,6 +200,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     const AppsTab(),
                   ],
                 ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -202,12 +209,12 @@ class _HomeScreenState extends State<HomeScreen> {
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             selectedIndex: _tab,
             onDestinationSelected: (i) => setState(() => _tab = i),
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Accueil'),
-              NavigationDestination(icon: Icon(Icons.settings_remote_outlined), label: 'Remote'),
-              NavigationDestination(icon: Icon(Icons.keyboard_outlined), label: 'Clavier'),
-              NavigationDestination(icon: Icon(Icons.touch_app_outlined), label: 'Pavé'),
-              NavigationDestination(icon: Icon(Icons.apps), label: 'Apps'),
+            destinations: [
+              NavigationDestination(icon: const Icon(Icons.home_outlined), label: tr('Accueil')),
+              NavigationDestination(icon: const Icon(Icons.settings_remote_outlined), label: tr('Remote')),
+              NavigationDestination(icon: const Icon(Icons.keyboard_outlined), label: tr('Clavier')),
+              NavigationDestination(icon: const Icon(Icons.touch_app_outlined), label: tr('Pavé')),
+              NavigationDestination(icon: const Icon(Icons.apps), label: tr('Apps')),
             ],
           ),
         );

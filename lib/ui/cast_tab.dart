@@ -1,15 +1,17 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../services/app_state.dart';
 import '../services/cast_service.dart';
+import '../services/i18n.dart';
 import 'apk_install.dart';
 import 'creative_screen.dart';
 import 'file_transfer_screen.dart';
 import 'help_screen.dart';
+import 'i18n_text.dart';
+import 'media_browser.dart';
 import 'player_screen.dart';
 import 'tv_apps_screen.dart';
 
@@ -23,61 +25,80 @@ class CastTab extends StatelessWidget {
   static const _system = MethodChannel('fremote/update');
 
   Future<void> _mirror(BuildContext context) async {
-    if (Platform.isAndroid) {
-      final ok = await _system.invokeMethod<bool>('openCastSettings').catchError((Object _) => false);
-      if (ok == true) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Choisis ta TV dans la liste pour recopier l\'écran.')));
-        }
-        return;
-      }
+    if (Platform.isIOS) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Recopier l\'écran'),
+          content: const Text(
+              'Apple ne permet pas de recopier l\'écran de l\'iPhone vers une Google TV '
+              '(elle ne reçoit pas AirPlay). Utilise « Caster une vidéo / photo » à la place.'),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        ),
+      );
+      return;
     }
-    if (!context.mounted) return;
-    await showDialog<void>(
+    final tv = AppState.instance.active?.name ?? tr('ta TV');
+    final go = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Recopier l\'écran'),
-        content: Text(Platform.isIOS
-            ? 'Apple ne permet pas aux apps de recopier l\'écran de l\'iPhone vers une Google TV '
-                '(la Google TV ne reçoit pas AirPlay). Utilise plutôt « Caster une vidéo / photo ».'
-            : 'Ouvre le panneau rapide du téléphone et touche « Caster » (ou « Diffuser »), '
-                'puis choisis ta TV. Tu peux aussi passer par l\'app Google Home.'),
-        actions: [
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-        ],
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Recopier l\'écran', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              const _MirrorStep(1, 'Touche « Ouvrir la recopie » ci-dessous.'),
+              _MirrorStep(2, trf('Dans la liste, touche « {tv} ». La TV affiche l\'écran du téléphone en quelques secondes.', {'tv': tv})),
+              const _MirrorStep(3, 'Pour arrêter : notification « Caster » › Déconnecter, ou reviens ici.'),
+              const SizedBox(height: 8),
+              const Text(
+                'Astuce : sur Xiaomi, la vignette « Caster » est aussi dans le centre de contrôle (glisser depuis le haut).',
+                style: TextStyle(fontSize: 12, color: Colors.white60),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  icon: const Icon(Icons.cast),
+                  label: const Text('Ouvrir la recopie'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
+    if (go != true) return;
+    final ok = await _system.invokeMethod<bool>('openCastSettings').catchError((Object _) => false);
+    if (ok != true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Ouvre le centre de contrôle du téléphone et touche « Caster ».')));
+    }
   }
 
-  static const _compat = DarwinOptions(
-    assetRepresentationMode: DarwinAssetRepresentationMode.compatible,
-  );
-
   Future<void> _pick(BuildContext context, MediaKind kind) async {
-    final type = switch (kind) {
-      MediaKind.video => FileType.video,
-      MediaKind.audio => FileType.audio,
-      _ => FileType.image,
+    final tab = switch (kind) {
+      MediaKind.video => BrowserTab.videos,
+      MediaKind.audio => BrowserTab.music,
+      _ => BrowserTab.images,
     };
-    List<PlatformFile> files;
-    try {
-      files = await FilePicker.pickFiles(type: type, darwinOptions: _compat);
-    } catch (e) {
-      if (kind == MediaKind.audio) {
-        // Sur iPhone la musique peut aussi venir de l'app Fichiers.
-        files = await FilePicker.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: const ['mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg'],
-        );
-      } else {
-        rethrow;
-      }
-    }
-    if (files.isEmpty || !context.mounted) return;
-    final service = CastService.instance;
+    final picked = await openMediaBrowser(
+      context,
+      title: tr('Caster sur la TV'),
+      action: 'Caster',
+      tabs: const {BrowserTab.videos, BrowserTab.music, BrowserTab.images},
+      initial: tab,
+    );
+    if (picked == null || picked.isEmpty || !context.mounted) return;
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PlayerScreen()));
-    await service.castFiles(files, kind);
+    await CastService.instance
+        .castMedia([for (final p in picked) (file: p.file, name: p.name)], null);
   }
 
   Future<void> _castUrl(BuildContext context) async {
@@ -94,8 +115,8 @@ class CastTab extends StatelessWidget {
               autofocus: true,
               keyboardType: TextInputType.url,
               autocorrect: false,
-              decoration: const InputDecoration(
-                hintText: 'https://…  (YouTube, mp4, m3u8, mp3…)',
+              decoration: InputDecoration(
+                hintText: tr('https://…  (YouTube, mp4, m3u8, mp3…)'),
               ),
             ),
             const SizedBox(height: 8),
@@ -181,8 +202,7 @@ class CastTab extends StatelessWidget {
                 icon: Icons.drive_file_move_outline,
                 color: const Color(0xFF8E6CFF),
                 label: 'Transfert de fichiers',
-                onTap: () => Navigator.push(
-                    context, MaterialPageRoute<void>(builder: (_) => const FileTransferScreen())),
+                onTap: () => openFileTransfer(context),
               ),
             ],
           ),
@@ -363,4 +383,23 @@ class _Wide extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MirrorStep extends StatelessWidget {
+  const _MirrorStep(this.n, this.text);
+  final int n;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(radius: 12, child: Text('$n', style: const TextStyle(fontSize: 12))),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text)),
+          ],
+        ),
+      );
 }

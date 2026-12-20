@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
+import 'i18n_text.dart';
+import '../services/i18n.dart';
 
 /// Clavier AZERTY intégré : chaque touche est envoyée tout de suite à la TV.
 class AzertyTab extends StatefulWidget {
@@ -20,6 +22,7 @@ class _AzertyTabState extends State<AzertyTab> {
   bool _caps = false;
   _Layer _layer = _Layer.letters;
   String _typed = '';
+  double _keyH = 50;
 
   static const _letters = [
     ['a', 'z', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
@@ -90,7 +93,7 @@ class _AzertyTabState extends State<AzertyTab> {
             onTap: onTap ?? () => _type(label),
             onLongPress: onLongPress,
             child: SizedBox(
-              height: 50,
+              height: _keyH,
               child: Center(
                 child: icon != null
                     ? Icon(icon, size: 22, color: active ? scheme.onPrimary : null)
@@ -113,6 +116,26 @@ class _AzertyTabState extends State<AzertyTab> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: app,
+      builder: (context, _) => LayoutBuilder(builder: (context, c) {
+      _keyH = ((c.maxHeight - 120) / 6 - 6).clamp(32.0, 56.0).toDouble();
+      return Center(
+        child: SizedBox(width: c.maxWidth > 720 ? 720 : c.maxWidth, child: _board(context)),
+      );
+    }),
+    );
+  }
+
+  /// Texte réellement présent dans le champ de la TV (sinon ce qui a été tapé).
+  String get _shown {
+    final t = app.connection?.fieldText ?? '';
+    return t.isNotEmpty ? t : _typed;
+  }
+
+  String get _label => app.connection?.fieldLabel ?? '';
+
+  Widget _board(BuildContext context) {
     final rows = _rows;
     const special = Color(0xFF2E323C);
     return Padding(
@@ -132,21 +155,24 @@ class _AzertyTabState extends State<AzertyTab> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    _typed.isEmpty ? 'Sélectionne un champ sur la TV puis tape…' : _typed,
+                    _shown.isEmpty
+                        ? (_label.isNotEmpty ? _label : 'Sélectionne un champ sur la TV puis tape…')
+                        : _shown,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 16,
-                      color: _typed.isEmpty ? Colors.white38 : Colors.white,
+                      color: _shown.isEmpty ? Colors.white38 : Colors.white,
                     ),
                   ),
                 ),
-                if (_typed.isNotEmpty)
+                if (_shown.isNotEmpty)
                   IconButton(
-                    tooltip: 'Effacer tout sur la TV',
+                    tooltip: tr('Effacer tout sur la TV'),
                     icon: const Icon(Icons.delete_sweep_outlined),
                     onPressed: () {
-                      for (var i = 0; i < _typed.length; i++) {
+                      final n = _shown.length + 2;
+                      for (var i = 0; i < n; i++) {
                         app.sendKey(TvKey.del);
                       }
                       setState(() => _typed = '');

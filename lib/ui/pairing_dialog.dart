@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../protocol/pairing.dart';
 import '../services/app_state.dart';
 import '../services/models.dart';
+import 'i18n_text.dart';
+import '../services/i18n.dart';
 
 /// Affiche l'assistant d'appairage. Renvoie true si l'appairage a réussi.
 Future<bool> showPairingDialog(BuildContext context, TvDevice tv) async {
@@ -137,7 +139,7 @@ class _PairingDialogState extends State<_PairingDialog> {
                 _UpperCase(),
               ],
               decoration: InputDecoration(
-                hintText: 'A1B2C3',
+                hintText: tr('A1B2C3'),
                 errorText: _error,
                 errorMaxLines: 3,
                 border: const OutlineInputBorder(),

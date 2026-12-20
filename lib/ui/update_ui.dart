@@ -1,8 +1,9 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../services/updater.dart';
+import 'i18n_text.dart';
 
 /// Vérification au démarrage (une fois par jour) : propose la nouvelle version.
 Future<void> checkForUpdateOnStart(BuildContext context) async {

@@ -112,6 +112,16 @@ class CastService extends ChangeNotifier {
   /// [kind] null = deviné d'après chaque fichier (diaporama créatif).
   Future<void> castFiles(List<PlatformFile> files, MediaKind? kind,
       {int start = 0, bool autoSlides = false, int seconds = 6, bool repeat = false}) async {
+    final list = <({File file, String name})>[];
+    for (final f in files) {
+      list.add((file: await localCopy(f), name: f.name));
+    }
+    await castMedia(list, kind,
+        start: start, autoSlides: autoSlides, seconds: seconds, repeat: repeat);
+  }
+
+  Future<void> castMedia(List<({File file, String name})> files, MediaKind? kind,
+      {int start = 0, bool autoSlides = false, int seconds = 6, bool repeat = false}) async {
     if (files.isEmpty) return;
     busy = true;
     error = null;
@@ -119,8 +129,8 @@ class CastService extends ChangeNotifier {
     try {
       final items = <CastItem>[];
       for (final f in files) {
-        final k = kind ?? kindOf(f.name);
-        final local = await localCopy(f);
+        final k = kind ?? kindOf(f.file.path);
+        final local = f.file;
         items.add(CastItem(title: f.name, kind: k, file: local));
         unawaited(HistoryStore.instance.add(HistoryEntry(
             title: f.name, kind: k.name, path: local.path, time: DateTime.now())));

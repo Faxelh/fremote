@@ -1,9 +1,10 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../services/adb_service.dart';
 import '../services/media_server.dart';
 import 'tv_apps_screen.dart';
+import 'i18n_text.dart';
 
 /// Choisit un APK sur le téléphone, l'envoie à la TV et lance l'installation.
 Future<void> pickAndInstallApk(BuildContext context) async {

@@ -17,9 +17,20 @@ FRemote utilise le même protocole que l'app officielle Google TV (*Android TV R
 - ⚡ **Raccourcis** (appui long sur l'icône) sur iPhone et Android
 - 🧩 **Widget d'écran d'accueil Android** (power, volume, muet, lecture, clavier)
 
+### Nouveautés 1.3
+
+- 🖼️ **Galerie intégrée** : tous les fichiers du téléphone s'affichent, on coche ce qu'on veut (Caster, Transfert, Diffusion créative)
+- 📡 **Débogage sans fil** : association par code + port personnalisé pour l'APK, les apps et le transfert
+- 🎙️ **Assistant FRemote** : commandes vocales exécutées (ouvrir une app, rechercher sur YouTube/Netflix, volume, chaînes…)
+- 🔊 **Boutons de volume du téléphone → TV** (Android)
+- ⌨️ **Clavier synchronisé** avec le champ de saisie de la TV
+- 📱 **Interface adaptative** (téléphone, tablette, paysage) et pavé numérique visible
+- 🔍 **Recherche des TV** par balayage du Wi‑Fi
+- 🌍 **Langues** : français, anglais, espagnol, russe, allemand
+
 ### Nouveautés 1.2
 
-- 🏠 **Accueil** façon KCast : lien, recopie d'écran (Android), télécommande, diffusion créative, transfert de fichiers, vidéo / audio / photo, centre d'aide
+- 🏠 **Accueil** : lien, recopie d'écran (Android), télécommande, diffusion créative, transfert de fichiers, vidéo / audio / photo, centre d'aide
 - 🎙️ **Assistant vocal** : le micro du téléphone est envoyé à la TV
 - 🔤 **Clavier fiable** : mode touches (par défaut) ou texte, réglable
 - ✨ **Diffusion créative** : 1 à 6 photos/vidéos en diaporama, modèles (Souvenirs, Fête, Galerie, Anniversaire) ou création perso

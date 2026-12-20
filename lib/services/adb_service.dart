@@ -3,6 +3,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../protocol/adb.dart';
 import '../protocol/der.dart';
@@ -50,25 +52,92 @@ class TvAppInfo {
 }
 
 class AdbService extends ChangeNotifier {
-  AdbService._();
+  AdbService._() {
+    _native.setMethodCallHandler((call) async {
+      if (call.method == 'progress') {
+        final m = Map<String, dynamic>.from(call.arguments as Map);
+        _onNativeProgress?.call((m['value'] as num).toDouble());
+      }
+      return null;
+    });
+  }
   static final AdbService instance = AdbService._();
 
+  /// Android : libadb-android (ADB classique + débogage sans fil).
+  /// iPhone : client Dart (ADB classique, port 5555).
+  static const _native = MethodChannel('fremote/adb');
+  bool get _useNative => Platform.isAndroid;
+  void Function(double)? _onNativeProgress;
+
   AdbConnection? _conn;
+  bool _nativeConnected = false;
   String? _host;
   AdbStatus status = AdbStatus.disconnected;
   String? message;
   List<TvAppInfo> apps = [];
   bool loadingApps = false;
 
+  /// Port ADB mémorisé (5555 = ADB classique, sinon port du débogage sans fil).
+  int port = 5555;
+
   double? installProgress;
   String? installStep;
 
-  bool get connected => status == AdbStatus.connected && (_conn?.isOpen ?? false);
+  bool get connected =>
+      status == AdbStatus.connected && (_useNative ? _nativeConnected : (_conn?.isOpen ?? false));
+
+  Future<void> loadPort() async {
+    final p = await SharedPreferences.getInstance();
+    final tv = AppState.instance.active;
+    port = p.getInt('adbPort.${tv?.host}') ?? 5555;
+    notifyListeners();
+  }
+
+  Future<void> setPort(int value) async {
+    port = value;
+    final p = await SharedPreferences.getInstance();
+    await p.setInt('adbPort.${AppState.instance.active?.host}', value);
+    notifyListeners();
+  }
+
+  Future<Map<String, String>> _keys() async {
+    final id = await AppState.instance.identity();
+    return {'cert': id.certPem, 'key': id.keyPem, 'name': AppState.instance.deviceName};
+  }
 
   Future<AdbKey> _key() async {
     final id = await AppState.instance.identity();
     final k = rsaPrivateFromPkcs8Pem(id.keyPem);
     return AdbKey(n: k.n, e: k.e, d: k.d);
+  }
+
+  /// Débogage sans fil : « Associer l'appareil avec un code d'association ».
+  Future<bool> pair(String host, int pairPort, String code) async {
+    status = AdbStatus.connecting;
+    message = null;
+    notifyListeners();
+    try {
+      if (!_useNative) {
+        throw AdbException('L\'association par code n\'est disponible que sur Android pour le moment.');
+      }
+      final ok = await _native.invokeMethod<bool>(
+              'pair', {...await _keys(), 'host': host, 'port': pairPort, 'code': code.trim()}) ??
+          false;
+      status = ok ? AdbStatus.disconnected : AdbStatus.error;
+      message = ok ? null : 'Association refusée : vérifie le code.';
+      notifyListeners();
+      return ok;
+    } on PlatformException catch (e) {
+      status = AdbStatus.error;
+      message = 'Association impossible : ${e.message}';
+      notifyListeners();
+      return false;
+    } catch (e) {
+      status = AdbStatus.error;
+      message = '$e';
+      notifyListeners();
+      return false;
+    }
   }
 
   Future<bool> connect() async {
@@ -80,31 +149,59 @@ class AdbService extends ChangeNotifier {
       return false;
     }
     if (connected && _host == tv.host) return true;
-    _conn?.close();
+    if (_host != tv.host) await loadPort();
     status = AdbStatus.connecting;
     message = null;
     notifyListeners();
     try {
-      final key = await _key();
-      final c = AdbConnection(tv.host, key);
-      c.onAuthorizationNeeded = () {
-        status = AdbStatus.waitingApproval;
-        notifyListeners();
-      };
-      c.onClosed = () {
-        if (_conn == c) {
-          _conn = null;
-          status = AdbStatus.disconnected;
-          notifyListeners();
+      if (_useNative) {
+        // L'autorisation peut s'afficher sur la TV pendant la connexion.
+        final t = Timer(const Duration(seconds: 3), () {
+          if (status == AdbStatus.connecting) {
+            status = AdbStatus.waitingApproval;
+            notifyListeners();
+          }
+        });
+        try {
+          await _native.invokeMethod<bool>('disconnect');
+          await _native.invokeMethod<bool>(
+              'connect', {...await _keys(), 'host': tv.host, 'port': port});
+        } finally {
+          t.cancel();
         }
-      };
-      await c.connect();
-      _conn = c;
+        _nativeConnected = await _native.invokeMethod<bool>('isConnected') ?? false;
+        if (!_nativeConnected) throw AdbException('La TV a refusé la connexion.');
+      } else {
+        _conn?.close();
+        final key = await _key();
+        final c = AdbConnection(tv.host, key, port: port);
+        c.onAuthorizationNeeded = () {
+          status = AdbStatus.waitingApproval;
+          notifyListeners();
+        };
+        c.onClosed = () {
+          if (_conn == c) {
+            _conn = null;
+            status = AdbStatus.disconnected;
+            notifyListeners();
+          }
+        };
+        await c.connect();
+        _conn = c;
+      }
       _host = tv.host;
       status = AdbStatus.connected;
       notifyListeners();
       unawaited(refreshApps());
       return true;
+    } on PlatformException catch (e) {
+      status = AdbStatus.error;
+      final m = e.message ?? '';
+      message = (e.details == 'AdbPairingRequiredException' || m.contains('pair'))
+          ? 'La TV demande une association : utilise « Associer avec un code ».'
+          : 'Connexion ADB impossible (${tv.host}:$port) : $m';
+      notifyListeners();
+      return false;
     } catch (e) {
       status = AdbStatus.error;
       message = '$e';
@@ -115,7 +212,29 @@ class AdbService extends ChangeNotifier {
 
   Future<String> _shell(String cmd) async {
     if (!await connect()) throw AdbException(message ?? 'Non connecté');
-    return _conn!.shell(cmd);
+    return _run(cmd);
+  }
+
+  Future<String> _run(String cmd, {Duration timeout = const Duration(seconds: 60)}) async {
+    if (_useNative) {
+      return (await _native.invokeMethod<String>('shell', {'cmd': cmd}).timeout(timeout)) ?? '';
+    }
+    return _conn!.shell(cmd, timeout: timeout);
+  }
+
+  Future<void> _push(File f, String remote, void Function(double) onProgress) async {
+    if (_useNative) {
+      _onNativeProgress = onProgress;
+      try {
+        await _native.invokeMethod<bool>('push', {'local': f.path, 'remote': remote, 'id': 0});
+      } on PlatformException catch (e) {
+        throw AdbException(e.message ?? 'Copie impossible');
+      } finally {
+        _onNativeProgress = null;
+      }
+      return;
+    }
+    await _conn!.push(f, remote, onProgress: onProgress);
   }
 
   Future<void> refreshApps() async {
@@ -166,15 +285,15 @@ class AdbService extends ChangeNotifier {
     try {
       if (!await connect()) throw AdbException(message ?? 'Non connecté');
       const remote = '/data/local/tmp/fremote_install.apk';
-      await _conn!.push(apk, remote, onProgress: (p) {
+      await _push(apk, remote, (p) {
         installProgress = p;
         notifyListeners();
       });
       installProgress = null;
       installStep = 'Installation sur la TV…';
       notifyListeners();
-      final out = await _conn!.shell('pm install -r $remote', timeout: const Duration(minutes: 5));
-      await _conn!.shell('rm -f $remote');
+      final out = await _run('pm install -r $remote', timeout: const Duration(minutes: 5));
+      await _run('rm -f $remote');
       unawaited(refreshApps());
       return out.trim();
     } finally {
@@ -190,12 +309,12 @@ class AdbService extends ChangeNotifier {
   Future<void> sendFiles(List<({File file, String name})> files,
       {void Function(int index, double progress)? onProgress}) async {
     if (!await connect()) throw AdbException(message ?? 'Non connecté');
-    await _conn!.shell('mkdir -p $transferFolder');
+    await _run('mkdir -p $transferFolder');
     for (var i = 0; i < files.length; i++) {
       final safe = files[i].name.replaceAll(RegExp(r'[^\w.\- ]'), '_');
       final dest = '$transferFolder/$safe';
-      await _conn!.push(files[i].file, dest, onProgress: (p) => onProgress?.call(i, p));
-      await _conn!.shell(
+      await _push(files[i].file, dest, (p) => onProgress?.call(i, p));
+      await _run(
           'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$dest"');
     }
   }
@@ -203,6 +322,10 @@ class AdbService extends ChangeNotifier {
   void disconnect() {
     _conn?.close();
     _conn = null;
+    if (_useNative) {
+      _nativeConnected = false;
+      _native.invokeMethod<bool>('disconnect').catchError((Object _) => false);
+    }
     status = AdbStatus.disconnected;
     notifyListeners();
   }

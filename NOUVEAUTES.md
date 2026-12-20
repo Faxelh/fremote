@@ -1,7 +1,11 @@
-FRemote 1.2
-- Nouvel accueil : lien, recopie d'écran, télécommande, diffusion créative, transfert de fichiers, vidéo / audio / photo
-- Assistant vocal : parle à la TV avec le micro du téléphone
-- Clavier plus fiable (mode touches, réglable)
-- Diffusion créative : diaporama de 1 à 6 photos ou vidéos avec modèles
-- Transfert de fichiers vers la TV (Téléchargements › FRemote)
-- Historique, favoris, réglages (nom de l'appareil) et centre d'aide
+FRemote 1.3
+- Galerie intégrée : tous tes fichiers s'affichent, coche ceux à caster, envoyer ou mettre en diaporama
+- Débogage sans fil : association par code et port personnalisé (installer un APK, apps de la TV, transfert de fichiers)
+- Assistant FRemote : « ouvre Netflix », « ouvre YouTube et va sur la chaîne de H5 », « monte le volume »…
+- Boutons de volume du téléphone → volume de la TV (Android)
+- Clavier synchronisé avec le champ de la TV
+- Pavé numérique bien visible, appli adaptée aux tablettes et au mode paysage
+- Recherche des TV améliorée (balayage du Wi‑Fi)
+- Diffusion créative améliorée : 8 modèles, jusqu'à 30 médias, ordre modifiable
+- Recopie d'écran guidée
+- Langues : français, anglais, espagnol, russe, allemand

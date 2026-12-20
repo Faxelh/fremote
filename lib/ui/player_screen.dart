@@ -1,10 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
 import '../services/cast_service.dart';
+import 'i18n_text.dart';
+import '../services/i18n.dart';
 
 String _fmt(double s) {
   final t = s.isFinite ? s.round() : 0;
@@ -61,7 +63,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             title: const Text('Lecture sur la TV'),
             actions: [
               IconButton(
-                tooltip: 'Arrêter la diffusion',
+                tooltip: tr('Arrêter la diffusion'),
                 icon: const Icon(Icons.stop_circle_outlined),
                 onPressed: () {
                   cast.stop();
