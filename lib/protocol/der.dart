@@ -167,3 +167,16 @@ Uint8List fromPem(String pem) {
       .trim();
   return base64.decode(body);
 }
+
+/// Lit une clé privée RSA PKCS#8 (PEM « PRIVATE KEY ») : n, e, d.
+({BigInt n, BigInt e, BigInt d}) rsaPrivateFromPkcs8Pem(String pem) {
+  final der = fromPem(pem);
+  final top = DerNode.parseAt(der, 0).children;
+  // top[0] = version, top[1] = algorithme, top[2] = OCTET STRING (PKCS#1)
+  final pkcs1 = DerNode.parseAt(Uint8List.fromList(top[2].content), 0).children;
+  return (
+    n: bytesToBigInt(pkcs1[1].content),
+    e: bytesToBigInt(pkcs1[2].content),
+    d: bytesToBigInt(pkcs1[3].content),
+  );
+}

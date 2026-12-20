@@ -1,7 +1,9 @@
 // Tests du protocole (lancés par GitHub Actions).
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fremote/protocol/adb.dart';
 import 'package:fremote/protocol/der.dart';
 import 'package:fremote/protocol/identity.dart';
 import 'package:fremote/protocol/pairing.dart';
@@ -93,6 +95,19 @@ void main() {
 
     // BoringSSL (dart:io) doit accepter le certificat et la clé.
     expect(() => id.securityContext(), returnsNormally);
+
+    // ADB : signature du jeton et clé publique au format adbd.
+    final priv = rsaPrivateFromPkcs8Pem(id.keyPem);
+    expect(priv.n, key.modulus);
+    final adbKey = AdbKey(n: priv.n, e: priv.e, d: priv.d);
+    final token = Uint8List.fromList(List.generate(20, (i) => i * 7));
+    final adbSig = adbKey.signToken(token);
+    expect(adbSig.length, 256);
+    final em = bigIntToBytes(bytesToBigInt(adbSig).modPow(priv.e, priv.n));
+    expect(em.sublist(em.length - 20), token);
+    final pub = adbKey.publicKeyPayload('test@fremote');
+    final b64 = String.fromCharCodes(pub).split(' ').first;
+    expect(base64.decode(b64).length, 524);
   }, timeout: const Timeout(Duration(minutes: 3)));
 }
 

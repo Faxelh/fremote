@@ -17,6 +17,15 @@ FRemote utilise le même protocole que l'app officielle Google TV (*Android TV R
 - ⚡ **Raccourcis** (appui long sur l'icône) sur iPhone et Android
 - 🧩 **Widget d'écran d'accueil Android** (power, volume, muet, lecture, clavier)
 
+### Nouveautés 1.1
+
+- 🔤 **Clavier AZERTY intégré** : chaque touche part directement sur la TV (majuscules, chiffres, accents é è à ç…)
+- 📡 **Caster** : vidéos, musique et photos du téléphone (lecture, pause, avance, file d'attente, diaporama) et **liens** (YouTube s'ouvre dans l'app YouTube, liens mp4/m3u8/mp3 dans le lecteur Cast)
+- 📦 **Installer un APK** : envoi du fichier du téléphone vers la TV et installation lancée depuis FRemote
+- 🗂️ **Apps de la TV** : liste des apps installées, ouvrir, forcer l'arrêt, désinstaller
+
+> L'installation d'APK et la gestion des apps utilisent le débogage ADB de la TV (à activer une fois dans *Options pour les développeurs*). FRemote guide l'activation.
+
 ## Structure
 
 ```

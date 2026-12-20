@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../services/app_state.dart';
 import '../services/models.dart';
+import 'apk_install.dart';
+import 'tv_apps_screen.dart';
 
 class AppsTab extends StatelessWidget {
   const AppsTab({super.key});
@@ -76,6 +78,31 @@ class AppsTab extends StatelessWidget {
     final app = AppState.instance;
     return CustomScrollView(
       slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => Navigator.push(context,
+                        MaterialPageRoute<void>(builder: (_) => const TvAppsScreen())),
+                    icon: const Icon(Icons.tv),
+                    label: const Text('Apps installées'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => pickAndInstallApk(context),
+                    icon: const Icon(Icons.android),
+                    label: const Text('Installer un APK'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           sliver: SliverGrid.count(

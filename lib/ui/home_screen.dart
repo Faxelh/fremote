@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../services/app_state.dart';
 import 'apps_tab.dart';
+import 'azerty_tab.dart';
+import 'cast_tab.dart';
 import 'devices_screen.dart';
 import 'keyboard_sheet.dart';
 import 'pairing_dialog.dart';
@@ -27,7 +29,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _kbSub = app.keyboardRequests.stream.listen((_) => _openKeyboard());
+    _kbSub = app.keyboardRequests.stream.listen((_) {
+      if (mounted) setState(() => _tab = 1);
+    });
     if (app.status == ConnStatus.noTv) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openDevices());
     }
@@ -138,8 +142,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               IconButton(
-                tooltip: 'Clavier',
-                icon: const Icon(Icons.keyboard_outlined),
+                tooltip: 'Saisie rapide (clavier du téléphone)',
+                icon: const Icon(Icons.edit_note),
                 onPressed: _openKeyboard,
               ),
             ],
@@ -151,8 +155,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: IndexedStack(
                   index: _tab,
                   children: [
-                    RemoteTab(onKeyboard: _openKeyboard),
+                    RemoteTab(onKeyboard: () => setState(() => _tab = 1)),
+                    const AzertyTab(),
                     const TouchpadTab(),
+                    const CastTab(),
                     const AppsTab(),
                   ],
                 ),
@@ -160,11 +166,14 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           bottomNavigationBar: NavigationBar(
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             selectedIndex: _tab,
             onDestinationSelected: (i) => setState(() => _tab = i),
             destinations: const [
               NavigationDestination(icon: Icon(Icons.settings_remote_outlined), label: 'Télécommande'),
-              NavigationDestination(icon: Icon(Icons.touch_app_outlined), label: 'Pavé tactile'),
+              NavigationDestination(icon: Icon(Icons.keyboard_outlined), label: 'Clavier'),
+              NavigationDestination(icon: Icon(Icons.touch_app_outlined), label: 'Pavé'),
+              NavigationDestination(icon: Icon(Icons.cast), label: 'Caster'),
               NavigationDestination(icon: Icon(Icons.apps), label: 'Apps'),
             ],
           ),
