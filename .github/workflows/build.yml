@@ -58,6 +58,12 @@ jobs:
         run: flutter test
         continue-on-error: true
 
+      - name: Clé de signature fixe (mises à jour sans conflit)
+        run: |
+          # Toujours la même clé : sinon Android refuse la mise à jour (« package en conflit »).
+          mkdir -p ~/.android
+          cp android/app/fremote.jks ~/.android/debug.keystore
+
       - name: Compiler l'APK
         run: |
           flutter build apk --release \
