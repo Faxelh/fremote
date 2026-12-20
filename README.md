@@ -2,134 +2,153 @@
 
 Télécommande **Google TV / Android TV** pour **iPhone et Android**, écrite en Flutter par Faxel Kwadio.
 
-Fremote utilise le même protocole que l'app officielle Google TV (*Android TV Remote v2*) : rien à installer sur la TV, pas de mode développeur ni d'ADB.
+Fremote parle le même protocole que l'app officielle Google TV (*Android TV Remote v2*) : il n'y a jamais rien à installer sur la télé.
 
-## Fonctions
+Fremote se sépare en deux moitiés, et il vaut mieux le savoir avant de commencer :
 
-- 🔍 **Recherche automatique** des TV sur le Wi‑Fi (ou ajout par adresse IP)
-- 🔐 **Appairage sécurisé** : la TV affiche un code à 6 caractères, à taper une seule fois
-- 🎮 **Télécommande complète** : croix directionnelle, OK, retour, accueil, Assistant, power, source, réglages, volume, muet, chaînes, lecture, pavé numérique
-- ⌨️ **Clavier** : le texte tapé sur le téléphone arrive directement dans le champ de recherche de la TV (YouTube, Netflix…), avec historique
+- **Sans rien activer sur la TV** : la télécommande, le clavier, le pavé tactile, les boutons de volume, l'Assistant, l'envoi de liens, le cast des photos, vidéos et musiques, et la diffusion créative. Un code d'appairage à six caractères, une fois, et c'est tout.
+- **Avec le mode développeur et le débogage ADB activés sur la TV** : l'écran tactile, l'installation d'APK, la liste des apps installées et le transfert de fichiers. Ces fonctions pilotent la TV plus profondément que ne le permet le protocole de la télécommande. L'activation se fait une seule fois, dans les réglages de la télé, et Fremote explique la marche à suivre.
+
+Tout est gratuit, sans compte, sans publicité et sans abonnement.
+
+---
+
+## Ce que Fremote sait faire
+
+### Télécommande et saisie
+
+- 🔍 **Trouver la TV** toute seule sur le Wi‑Fi (mDNS Android TV + Chromecast, balayage du réseau), ou par adresse IP
+- 🔐 **Appairage** par le code à 6 caractères affiché sur la télé, une seule fois ; la reconnexion est ensuite automatique
+- 🎮 **Télécommande complète** : croix directionnelle, OK, retour, accueil, Assistant, allumage, source, réglages, volume, muet, chaînes, lecture, pavé numérique
+- ⌨️ **Clavier** : ce que tu tapes sur le téléphone arrive dans le champ de la TV. Clavier du téléphone ou AZERTY intégré, au choix
 - 👆 **Pavé tactile** : glisser pour naviguer, toucher pour valider, appui long pour maintenir OK
-- 📺 **Lanceur d'apps** : YouTube, Netflix, Prime Video, Disney+, Spotify… et tes propres liens
-- 📡 **Plusieurs TV** enregistrées, avec bascule rapide
-- 🔊 Volume et app en cours affichés en haut de l'écran
-- ⚡ **Raccourcis** (appui long sur l'icône) sur iPhone et Android
-- 🧩 **Widget d'écran d'accueil Android** (power, volume, muet, lecture, clavier)
+- 🔊 **Boutons de volume du téléphone → TV**, sur Android comme sur iPhone
+- 📡 **Plusieurs TV** enregistrées, avec bascule rapide, et **« Libérer la TV »** pour passer la main à un autre téléphone
+- 🎙️ **Assistant** : la commande est comprise sur le téléphone puis exécutée (ouvrir une app, chercher sur YouTube, volume, chaînes…)
 
-### Nouveautés 2.0
+### Envoyer et diffuser
 
-- 👆 **Écran tactile** : l'image de la TV sur le téléphone, et le toucher renvoyé aux bonnes coordonnées
-- 📦 Installation d'APK en flux, et second chemin d'envoi quand la copie restait bloquée à 0 %
+- 📺 **Envoyer à la TV** : colle un lien (YouTube, Netflix, Prime Video, Disney+, Twitch, Dailymotion, Vimeo, IMDb, Molotov, Spotify…) et la bonne app s'ouvre sur la télé. Historique daté, favoris, grille de sites fréquents modifiable
+- 🎞️ **Caster** vidéos, musique et photos du téléphone : lecture, pause, avance, file d'attente
+- ✨ **Diffusion créative** : diaporamas (Souvenirs, Fête, Galerie, Anniversaire ou modèle perso), album entier en un geste, tri, arrêt automatique
+- 🖼️ **Galerie intégrée** : tous les fichiers du téléphone s'affichent, tu coches ce que tu envoies
+- 📲 **Recopie de l'écran** du téléphone sur la TV (Android)
 
-### Nouveautés 1.9.0
+### Gérer la TV (demande l'ADB)
 
-- ⚡ **Raccourcis** : une petite icône rejoue un chemin dans une app de la TV — « Reprendre », « Favoris », « Mes téléchargements »…
-- 🎬 Enregistrement en naviguant : les appuis partent vers la TV et se gravent dans le raccourci
-- 🧩 Ouverture de l'app, appuis, puis saisie de texte, dans le même raccourci
+- 👆 **Écran tactile** : l'image de la TV s'affiche sur le téléphone et tes touchers sont renvoyés aux bonnes coordonnées. Indispensable pour les apps pensées pour un téléphone, où la croix directionnelle n'atteint pas la moitié des boutons. Pincement pour agrandir, mode plein écran
+- 📦 **Installer un APK** depuis le téléphone, en flux direct dans l'installeur de la TV
+- 🗂️ **Apps de la TV** : ouvrir, forcer l'arrêt, désinstaller
+- 📁 **Transfert de fichiers** vers la TV
 
-### Nouveautés 1.8.0
+### Raccourcis
 
-- 📺 **Envoyer à la TV** : un lien collé (YouTube, Netflix, Prime, Disney+, Twitch, Vimeo, IMDb…) ouvre la bonne app sur la télé
-- 🔖 Historique daté, favoris et grille de sites fréquents modifiable
-- ⌨️ Le texte du téléphone s'écrit dans le champ affiché sur la TV
+- ⚡ Une petite icône rejoue un chemin dans une app de la TV : « Reprendre », « Favoris », « Mes téléchargements », « TV en direct »…
+- 🎬 Le chemin s'enregistre **en naviguant** : chaque appui part vers la TV et s'ajoute au raccourci, avec son timing
+- 🧩 Un raccourci peut ouvrir l'app, rejouer les appuis, puis écrire un texte
+- 🐢 Vitesse de rejeu réglable et **rejeu pas à pas** pour voir où un chemin dérape
 
-### Nouveautés 1.7.0
+### Confort
 
-- 🍏 **iPhone : boutons de volume → TV** (iOS ne donne pas les touches aux apps : Fremote surveille le volume de sortie et le remet à mi-course)
-- 🔁 Compilation : réessai automatique en cas d'erreur réseau Maven
+- 🌗 Thème sombre, clair ou comme le téléphone ; couleur, police et taille du texte réglables
+- 🎨 Icône de l'app au choix (Original, Nuit, Corail, Forêt, Violet, Minimal)
+- 🌍 Français, anglais, espagnol, russe, allemand
+- 📱 Interface adaptée au téléphone, à la tablette et au paysage
+- 🧩 Widget d'écran d'accueil Android (allumage, volume, muet, lecture, clavier)
+- 🔄 **Mises à jour intégrées** : Fremote repère la nouvelle version et l'installe (Android) ou l'ouvre dans SideStore/AltStore (iPhone)
 
-### Nouveautés 1.6
+---
 
-- 🌗 **Thème** sombre / clair / automatique, et **icône de l'app au choix** (6 variantes)
-- 🔍 **Recherche des TV** renforcée : mDNS Chromecast, balayage du Wi‑Fi avec progression, adresse IP préremplie et vérifiée
-- 🍏 **iPhone** : port 5555 forcé, explications claires ; depuis Android, « Activer l'ADB classique » ouvre l'accès à l'iPhone
-- ✨ **Diffusion créative** : album entier en un geste, tri, arrêt automatique
-- 🔊 **Volume** : bandeau à l'écran et niveau de la TV dans les Réglages
+## Ce que Fremote ne peut pas faire
 
-### Nouveautés 1.5
+Autant le dire tout de suite, ces limites ne viennent pas de l'app :
 
-- 🛠️ Compilation réparée (conflit de dépendances)
-- ✏️ Nom unifié : **Fremote**
-- 🔊 Boutons de volume du téléphone : interception renforcée, avec affichage du volume de la TV
+- **iPhone : pas de recopie d'écran vers une Google TV.** Apple n'ouvre pas l'AirPlay à d'autres fabricants. « Envoyer à la TV » remplit ce rôle autrement.
+- **iPhone : pas d'appairage ADB sans fil.** Le protocole d'appairage d'Android n'est pas accessible depuis iOS. Il faut l'ADB classique sur le port 5555, à activer une fois depuis un Android (bouton « Activer l'ADB classique »).
+- **iPhone : les boutons de volume** ne sont pas donnés aux apps par iOS. Fremote suit le volume de sortie et le ramène à mi‑course pour garder de la marge ; il est remis comme avant quand tu quittes l'app.
+- **Une seule télécommande à la fois** sur beaucoup de TV : l'appairage reste valable pour plusieurs téléphones, mais la session de commande est souvent exclusive. « Libérer la TV » passe la main proprement.
+- **Un raccourci rejoue des directions, pas des cibles.** Dans une app dont le contenu bouge (grille de matchs en direct, par exemple), seul un chemin vers un menu fixe reste fiable.
 
-### Nouveautés 1.4
+---
 
-- 🎨 **Nouvelle icône** et **apparence** réglable : couleur, police, taille du texte
-- ⌨️ **Clavier du téléphone synchronisé en direct** avec la TV (AZERTY intégré en option)
-- 🔐 **Appairage conservé** : reconnexion automatique, le code n'est redemandé que si la TV refuse vraiment le téléphone
-- 🛠️ ADB : plus de chargement infini (connexion unique, délais de garde)
+## Installer
 
-### Nouveautés 1.3
+**Android** — ouvre l'APK sur le téléphone et autorise les sources inconnues. Les mises à jour suivantes se font depuis l'app.
 
-- 🖼️ **Galerie intégrée** : tous les fichiers du téléphone s'affichent, on coche ce qu'on veut (Caster, Transfert, Diffusion créative)
-- 📡 **Débogage sans fil** : association par code + port personnalisé pour l'APK, les apps et le transfert
-- 🎙️ **Assistant Fremote** : commandes vocales exécutées (ouvrir une app, rechercher sur YouTube/Netflix, volume, chaînes…)
-- 🔊 **Boutons de volume du téléphone → TV** (Android)
-- ⌨️ **Clavier synchronisé** avec le champ de saisie de la TV
-- 📱 **Interface adaptative** (téléphone, tablette, paysage) et pavé numérique visible
-- 🔍 **Recherche des TV** par balayage du Wi‑Fi
-- 🌍 **Langues** : français, anglais, espagnol, russe, allemand
+**iPhone** — installe `Fremote.ipa` avec **Sideloadly** en le laissant **signer l'app avec ton identifiant Apple**. N'active pas *No‑resign* : l'IPA publiée n'est pas signée. Au premier lancement, accepte l'accès au **réseau local**. Avec SideStore ou AltStore, ajoute plutôt la source :
 
-### Nouveautés 1.2
+```
+https://github.com/Faxelh/fremote/releases/download/ios-source/source.json
+```
 
-- 🏠 **Accueil** : lien, recopie d'écran (Android), télécommande, diffusion créative, transfert de fichiers, vidéo / audio / photo, centre d'aide
-- 🎙️ **Assistant vocal** : le micro du téléphone est envoyé à la TV
-- 🔤 **Clavier fiable** : mode touches (par défaut) ou texte, réglable
-- ✨ **Diffusion créative** : 1 à 6 photos/vidéos en diaporama, modèles (Souvenirs, Fête, Galerie, Anniversaire) ou création perso
-- 📁 **Transfert de fichiers** vers la TV (Téléchargements › Fremote)
-- ⭐ **Historique, favoris, réglages** (nom de l'appareil)
+## Première utilisation
 
-### Nouveautés 1.1
+1. Le téléphone et la TV sur le **même Wi‑Fi**.
+2. Ouvre Fremote : la TV apparaît dans « Sur ce Wi‑Fi ». Sinon, bouton **Adresse IP**.
+3. Tape le code affiché sur la télé. C'est fini, la télécommande marche.
 
-- 🔤 **Clavier AZERTY intégré** : chaque touche part directement sur la TV (majuscules, chiffres, accents é è à ç…)
-- 📡 **Caster** : vidéos, musique et photos du téléphone (lecture, pause, avance, file d'attente, diaporama) et **liens** (YouTube s'ouvre dans l'app YouTube, liens mp4/m3u8/mp3 dans le lecteur Cast)
-- 📦 **Installer un APK** : envoi du fichier du téléphone vers la TV et installation lancée depuis Fremote
-- 🗂️ **Apps de la TV** : liste des apps installées, ouvrir, forcer l'arrêt, désinstaller
-- 🔄 **Mises à jour intégrées** : chaque compilation publie l'APK et l'IPA dans *Releases* ; Fremote propose la nouvelle version (Android : installation directe ; iPhone : SideStore/AltStore ou IPA pour Sideloadly)
+Pour l'écran tactile, l'installation d'APK et le transfert de fichiers : active le **débogage ADB** dans les *Options pour les développeurs* de la TV. Fremote explique la marche à suivre et accepte le débogage sans fil (association par code et port changeant) comme l'ADB classique.
 
-> L'installation d'APK et la gestion des apps utilisent le débogage ADB de la TV (à activer une fois dans *Options pour les développeurs*). Fremote guide l'activation.
+---
+
+## Compiler sans Mac, avec GitHub Actions
+
+Les dossiers `android/` et `ios/` ne sont pas dans le dépôt : `flutter create` les reconstruit pendant la compilation.
+
+- `.github/workflows/build.yml` compile l'**APK Android** sur Ubuntu et l'**IPA iOS** (non signée) sur macOS, à chaque push sur `main` ou à la main via **Actions › Build Fremote › Run workflow**.
+- La version affichée vient de `pubspec.yaml` et suit `NOUVEAUTES.md`. Le numéro de compilation, lui, augmente toujours : c'est lui qui déclenche la mise à jour dans l'app.
+- Chaque compilation publie `android-NUMÉRO` (APK) et `ios-NUMÉRO` (IPA) dans **Releases**, plus la source SideStore/AltStore.
+- La clé de signature `android/app/fremote.jks` est fixe, sinon Android refuse la mise à jour (« package en conflit »).
+- Si Maven répond « trop de requêtes », la compilation réessaie trois fois. Une vraie erreur de code, elle, échoue tout de suite.
+
+`.github/workflows/unzip.yml` déballe un `Fremote.zip` déposé à la racine, commite le contenu et lance la compilation. `scripts/android_setup.sh` ajoute les dépendances natives et supprime les fichiers d'anciennes versions avant le build.
 
 ## Structure
 
 ```
 lib/
-  protocol/   proto.dart, der.dart, identity.dart, pairing.dart, remote.dart, keycodes.dart
-  services/   app_state.dart, discovery.dart, models.dart
-  ui/         home_screen, remote_tab, touchpad_tab, apps_tab, keyboard_sheet,
-              devices_screen, pairing_dialog, widgets
-android/      manifeste, MainActivity (raccourcis) et widget d'accueil
-tool/         patch_ios.sh (autorisations réseau local pour iOS)
-.github/workflows/build.yml
+  protocol/   proto · der · identity · pairing · remote · keycodes   (Android TV Remote v2)
+              cast                                                   (Google Cast)
+              adb                                                    (ADB en Dart pur, iPhone)
+  services/   app_state · discovery · models · updater
+              adb_service · cast_service · media_server
+              assistant · shortcuts · history_store
+              appearance · i18n · i18n_strings
+  ui/         home_screen · remote_tab · azerty_tab · keyboard_tab · touchpad_tab · apps_tab
+              cast_tab · creative_screen · player_screen · media_browser
+              send_link_screen · touch_screen · tv_apps_screen · apk_install · file_transfer_screen
+              shortcuts_ui · devices_screen · pairing_dialog · settings_screen · help_screen
+              history_screen · update_ui · widgets · palette · i18n_text
+android/      AdbBridge.kt (ADB sans fil) · MainActivity.kt · FremoteWidget.kt
+ios/          AppDelegate.swift (boutons de volume, icône de l'app)
+scripts/      android_setup.sh · sidestore_source.py
+tool/         patch_ios.sh
 ```
 
-Les dossiers `android/` et `ios/` sont complétés automatiquement par `flutter create` pendant la compilation sur GitHub Actions.
+## Comment ça marche
 
-## Compiler avec GitHub Actions (sans Mac)
+- **Appairage** : TLS sur le port 6467, certificat client généré sur le téléphone, secret vérifié par SHA‑256.
+- **Commandes** : protobuf sur le port 6466, écrit à la main (pas de protoc).
+- **Cast** : protocole CASTV2 sur le port 8009, pour les médias et les diaporamas.
+- **ADB** : sur Android, libadb‑android et Conscrypt pour le débogage sans fil ; sur iPhone, une implémentation ADB en Dart pur, limitée au port 5555.
+- **Traductions** : les textes français servent de clés, `i18n_strings.dart` porte les quatre autres langues.
 
-Le workflow `.github/workflows/build.yml` compile tout sur GitHub :
+## Historique
 
-- **APK Android** sur Ubuntu, **IPA iOS** (non signée) sur macOS
-- à chaque push sur `main`, ou à la main via **Actions › Build Fremote › Run workflow**
-- les fichiers sont dans **Artifacts** en bas de la page du build (Fremote-android, Fremote-ios)
+Le détail de chaque version est dans [`NOUVEAUTES.md`](NOUVEAUTES.md), que l'app affiche aussi dans l'écran des mises à jour. Les grandes étapes :
 
-**Releases** : chaque compilation publie automatiquement `android-NUMÉRO` (APK) et `ios-NUMÉRO` (IPA), ainsi que la source SideStore/AltStore :
-`https://github.com/Faxelh/fremote/releases/download/ios-source/source.json`
+| Version | Ce qui est arrivé |
+|---|---|
+| 1.1 | Clavier AZERTY, cast des médias et des liens, installation d'APK, apps de la TV, mises à jour intégrées |
+| 1.2 | Accueil repensé, diffusion créative, transfert de fichiers, historique et favoris |
+| 1.3 | Galerie intégrée, débogage sans fil, Assistant qui exécute, boutons de volume, cinq langues |
+| 1.4 | Apparence réglable, clavier synchronisé en direct, appairage conservé |
+| 1.6 | Thème clair, icône au choix, recherche des TV renforcée |
+| 1.7 | Boutons de volume sur iPhone, version alignée sur le changelog |
+| 1.8 | Envoyer à la TV : liens, historique daté, favoris, sites fréquents |
+| 1.9 | Raccourcis : une icône rejoue un chemin dans une app de la TV |
+| 2.0 | Écran tactile, installation d'APK en flux, partage de la TV entre deux téléphones |
 
-Les nouveautés affichées viennent de `NOUVEAUTES.md`.
+## Licence
 
-## Installer
-
-- **Android** : ouvre l'APK sur le téléphone (autorise les sources inconnues).
-- **iPhone** : installe `Fremote.ipa` avec **Sideloadly** en le laissant **signer l'app avec ton identifiant Apple** (n'active pas *No‑resign* : l'IPA n'est pas signée). Au premier lancement, accepte l'accès au **réseau local**.
-
-## Première utilisation
-
-1. Le téléphone et la TV doivent être sur le **même Wi‑Fi**.
-2. Ouvre Fremote → ta TV apparaît dans « Sur ce Wi‑Fi » (sinon : bouton **Adresse IP**).
-3. Tape le code affiché sur la TV → c'est appairé.
-
-## Notes
-
-- Les liens d'apps peuvent varier selon la TV ; tu peux ajouter les tiens (appui long pour retirer).
-- Le widget Android ouvre Fremote qui envoie aussitôt la commande. Le widget iPhone viendra dans une prochaine version (il demande une extension WidgetKit).
+GPL‑3.0.
