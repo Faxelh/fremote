@@ -1,3 +1,8 @@
+Fremote 1.9.2
+- Raccourcis : rejeu pas à pas pour voir exactement où le chemin dérape
+- Vitesse de rejeu (rapide, normal, lent, très lent) pour les apps qui traînent
+- Toucher une étape la répète ; la bande affiche l'avancement (3/7)
+
 Fremote 1.9.1
 - « Libérer la TV » dans le menu ⋮ : rend la main à l'autre téléphone sans défaire l'appairage
 - Message juste quand la TV est déjà prise par une autre télécommande (au lieu de redemander l'appairage pour rien)

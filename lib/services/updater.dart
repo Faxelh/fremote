@@ -34,7 +34,7 @@ class Updater extends ChangeNotifier {
   /// Numéro et version injectés par le workflow GitHub (--dart-define).
   static const currentBuild = int.fromEnvironment('APP_BUILD');
   static const currentVersion =
-      String.fromEnvironment('APP_VERSION', defaultValue: '1.9.1');
+      String.fromEnvironment('APP_VERSION', defaultValue: '1.9.2');
 
   /// Auteur, affiché sous la version.
   static const auteur = 'dev Faxel Kwadio';

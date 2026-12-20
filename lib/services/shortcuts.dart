@@ -20,6 +20,7 @@ class Raccourci {
     List<int>? touches,
     List<int>? pauses,
     this.texte = '',
+    this.vitesse = 1.0,
   })  : touches = touches ?? <int>[],
         pauses = pauses ?? <int>[];
 
@@ -44,6 +45,10 @@ class Raccourci {
   /// Texte écrit à la fin (recherche, identifiant…).
   String texte;
 
+  /// Multiplie les pauses au rejeu. 2 = deux fois plus lent, pour les apps
+  /// qui mettent du temps à déplacer le curseur.
+  double vitesse;
+
   IconData get iconeData => Raccourcis.icones[icone % Raccourcis.icones.length];
   Color get couleurData =>
       Raccourcis.couleurs[couleur % Raccourcis.couleurs.length];
@@ -58,6 +63,7 @@ class Raccourci {
         'k': touches,
         'p': pauses,
         't': texte,
+        'v': vitesse,
       };
 
   static Raccourci? lire(String brut) {
@@ -73,6 +79,7 @@ class Raccourci {
         touches: ((m['k'] as List?) ?? const []).map((e) => (e as num).toInt()).toList(),
         pauses: ((m['p'] as List?) ?? const []).map((e) => (e as num).toInt()).toList(),
         texte: (m['t'] as String?) ?? '',
+        vitesse: (m['v'] as num?)?.toDouble() ?? 1.0,
       );
     } catch (_) {
       return null;
@@ -89,6 +96,7 @@ class Raccourci {
         touches: [...touches],
         pauses: [...pauses],
         texte: texte,
+        vitesse: vitesse,
       );
 }
 
@@ -167,6 +175,10 @@ class Raccourcis extends ChangeNotifier {
   String? enCours;
   String? erreur;
 
+  /// Étape en cours pendant un rejeu, pour voir où le chemin dérape.
+  int etape = 0;
+  int total = 0;
+
   Future<void> charger() async {
     final p = await SharedPreferences.getInstance();
     liste = (p.getStringList(_cle) ?? const [])
@@ -220,6 +232,8 @@ class Raccourcis extends ChangeNotifier {
     }
     enCours = r.id;
     erreur = null;
+    etape = 0;
+    total = r.touches.length;
     notifyListeners();
     try {
       if (r.app.isNotEmpty) {
@@ -231,10 +245,13 @@ class Raccourcis extends ChangeNotifier {
         await Future<void>.delayed(Duration(milliseconds: r.attente));
       }
       for (var i = 0; i < r.touches.length; i++) {
-        final pause = i < r.pauses.length ? r.pauses[i] : 300;
+        final brut = i < r.pauses.length ? r.pauses[i] : 300;
+        final pause = (brut * r.vitesse).round();
         if (pause > 0) {
           await Future<void>.delayed(Duration(milliseconds: pause));
         }
+        etape = i + 1;
+        notifyListeners();
         await app.sendKey(r.touches[i]);
       }
       if (r.texte.isNotEmpty) {
@@ -245,6 +262,8 @@ class Raccourcis extends ChangeNotifier {
       erreur = '$e';
     }
     enCours = null;
+    etape = 0;
+    total = 0;
     notifyListeners();
   }
 }

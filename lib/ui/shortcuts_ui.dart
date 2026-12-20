@@ -60,7 +60,9 @@ class ShortcutsBar extends StatelessWidget {
                 _Pastille(
                   icone: r.iconeData,
                   couleur: r.couleurData,
-                  nom: r.nom,
+                  nom: store.enCours == r.id && store.total > 0
+                      ? '${store.etape}/${store.total}'
+                      : r.nom,
                   actif: store.enCours == r.id,
                   onTap: () => store.jouer(r),
                   onLongPress: () => Navigator.push(
@@ -324,6 +326,28 @@ class _ShortcutEditScreenState extends State<ShortcutEditScreen> {
   bool _enregistre = false;
   DateTime _dernier = DateTime.now();
 
+  /// Position dans le rejeu pas à pas.
+  int _pas = 0;
+
+  /// Le bouton segmenté n'accepte que ses propres valeurs : on prend la
+  /// plus proche de celle enregistrée.
+  static double _vitesseProche(double v) {
+    const choix = [0.6, 1.0, 1.8, 3.0];
+    var meilleur = choix.first;
+    for (final c in choix) {
+      if ((c - v).abs() < (meilleur - v).abs()) meilleur = c;
+    }
+    return meilleur;
+  }
+
+  void _pasAPas() {
+    if (r.touches.isEmpty) return;
+    if (_pas >= r.touches.length) _pas = 0;
+    app.sendKey(r.touches[_pas]);
+    HapticFeedback.selectionClick();
+    setState(() => _pas = _pas + 1 >= r.touches.length ? 0 : _pas + 1);
+  }
+
   @override
   void dispose() {
     _nom.dispose();
@@ -488,9 +512,15 @@ class _ShortcutEditScreenState extends State<ShortcutEditScreen> {
               runSpacing: 6,
               children: [
                 for (var i = 0; i < r.touches.length; i++)
-                  Chip(
+                  InputChip(
                     avatar: Icon(_iconeTouche(r.touches[i]), size: 16),
-                    label: Text(_nomTouche(r.touches[i])),
+                    label: Text('${i + 1}. ${_nomTouche(r.touches[i])}'),
+                    tooltip: tr('Toucher pour répéter cette étape'),
+                    onPressed: () => setState(() {
+                      r.touches.insert(i + 1, r.touches[i]);
+                      r.pauses.insert(
+                          i + 1, i < r.pauses.length ? r.pauses[i] : 300);
+                    }),
                     onDeleted: () => setState(() {
                       r.touches.removeAt(i);
                       if (i < r.pauses.length) r.pauses.removeAt(i);
@@ -499,6 +529,13 @@ class _ShortcutEditScreenState extends State<ShortcutEditScreen> {
               ],
             ),
 
+          if (r.touches.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                  'Touche une étape pour la répéter (pour traverser un menu), la croix pour l\'enlever.',
+                  style: TextStyle(fontSize: 12, color: AppColors.faint(context))),
+            ),
           const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: pret
@@ -587,15 +624,63 @@ class _ShortcutEditScreenState extends State<ShortcutEditScreen> {
             divisions: 19,
             onChanged: (v) => setState(() => r.attente = v.round()),
           ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: r.touches.isEmpty && r.app.isEmpty
-                ? null
-                : () => Raccourcis.instance.jouer(r),
-            icon: const Icon(Icons.play_circle_outline),
-            label: const Text('Essayer maintenant'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          const SizedBox(height: 18),
+          const Text('Vitesse de rejeu', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Text(
+            'Certaines apps déplacent le curseur lentement. Au moindre doute, ralentis.',
+            style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
           ),
+          const SizedBox(height: 8),
+          SegmentedButton<double>(
+            segments: const [
+              ButtonSegment(value: 0.6, label: Text('Rapide')),
+              ButtonSegment(value: 1.0, label: Text('Normal')),
+              ButtonSegment(value: 1.8, label: Text('Lent')),
+              ButtonSegment(value: 3.0, label: Text('Très lent')),
+            ],
+            selected: {_vitesseProche(r.vitesse)},
+            onSelectionChanged: (v) => setState(() => r.vitesse = v.first),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: r.touches.isEmpty || !pret ? null : _pasAPas,
+                  icon: const Icon(Icons.skip_next),
+                  label: Text(_pas >= r.touches.length
+                      ? tr('Pas à pas')
+                      : trf('Étape {n}', {'n': '${_pas + 1}'})),
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: r.touches.isEmpty && r.app.isEmpty
+                      ? null
+                      : () => Raccourcis.instance.jouer(r),
+                  icon: const Icon(Icons.play_circle_outline),
+                  label: const Text('Tout rejouer'),
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50)),
+                ),
+              ),
+            ],
+          ),
+          if (r.touches.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _pas >= r.touches.length
+                    ? tr('Pas à pas : envoie une étape à la fois pour voir où le chemin dérape.')
+                    : trf('Prochaine étape : {t}',
+                        {'t': _nomTouche(r.touches[_pas])}),
+                style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
+              ),
+            ),
         ],
       ),
     );
