@@ -48,8 +48,14 @@ class AdbBridge(messenger: BinaryMessenger) {
     private val worker = Executors.newCachedThreadPool()
     private val timer = Executors.newScheduledThreadPool(1)
     private var connectedTo: String? = null
+    private var lastHost: String? = null
+    private var lastPort: Int = 5555
     private val main = Handler(Looper.getMainLooper())
     private var manager: FremoteAdbManager? = null
+
+    /** Une seule opération ADB à la fois : deux flux ouverts en même temps
+     *  faisaient tomber la connexion (« connect() must be called first »). */
+    private val adbLock = Object()
 
     init {
         channel.setMethodCallHandler { call, result -> handle(call, result) }
@@ -75,34 +81,34 @@ class AdbBridge(messenger: BinaryMessenger) {
         worker.execute {
             try {
                 when (call.method) {
-                    "pair" -> {
+                    "pair" -> synchronized(adbLock) {
                         val m = manager(call)
                         ok(result, m.pair(call.argument<String>("host")!!, call.argument<Int>("port")!!,
                             call.argument<String>("code")!!))
                     }
-                    "connect" -> {
+                    "connect" -> synchronized(adbLock) {
                         val m = manager(call)
                         val host = call.argument<String>("host")!!
                         val port = call.argument<Int>("port")!!
+                        lastHost = host
+                        lastPort = port
                         val target = "$host:$port"
-                        synchronized(this) {
-                            if (m.isConnected && connectedTo == target) {
-                                ok(result, true)
-                            } else {
-                                if (m.isConnected) {
-                                    try {
-                                        m.disconnect()
-                                    } catch (e: Exception) {
-                                    }
+                        if (m.isConnected && connectedTo == target) {
+                            ok(result, true)
+                        } else {
+                            if (m.isConnected) {
+                                try {
+                                    m.disconnect()
+                                } catch (e: Exception) {
                                 }
-                                val done = m.connect(host, port)
-                                if (done || m.isConnected) connectedTo = target
-                                ok(result, m.isConnected)
                             }
+                            m.connect(host, port)
+                            if (m.isConnected) connectedTo = target
+                            ok(result, m.isConnected)
                         }
                     }
                     "isConnected" -> ok(result, manager?.isConnected == true)
-                    "disconnect" -> {
+                    "disconnect" -> synchronized(adbLock) {
                         try {
                             manager?.disconnect()
                         } catch (e: Exception) {
@@ -110,10 +116,10 @@ class AdbBridge(messenger: BinaryMessenger) {
                         connectedTo = null
                         ok(result, true)
                     }
-                    "shell" -> {
-                        val m = manager ?: throw IllegalStateException("Non connecté")
-                        val stream = m.openStream("shell:" + call.argument<String>("cmd")!!)
+                    "shell" -> synchronized(adbLock) {
+                        val cmd = "shell:" + call.argument<String>("cmd")!!
                         val seconds = (call.argument<Int>("timeout") ?: 40).toLong()
+                        val stream = openStream(cmd)
                         // Délai de garde : on ferme le flux s'il ne se termine pas.
                         val guard = timer.schedule(Runnable {
                             try {
@@ -125,8 +131,8 @@ class AdbBridge(messenger: BinaryMessenger) {
                         guard.cancel(false)
                         ok(result, out)
                     }
-                    "push" -> {
-                        val m = manager ?: throw IllegalStateException("Non connecté")
+                    "push" -> synchronized(adbLock) {
+                        val m = alive()
                         push(m, call.argument<String>("local")!!, call.argument<String>("remote")!!,
                             call.argument<Int>("id") ?: 0)
                         ok(result, true)
@@ -136,6 +142,38 @@ class AdbBridge(messenger: BinaryMessenger) {
             } catch (e: Throwable) {
                 fail(result, e)
             }
+        }
+    }
+
+    /** Renvoie une connexion vivante : si la TV a coupé, on se reconnecte. */
+    private fun alive(): FremoteAdbManager {
+        val m = manager ?: throw IllegalStateException("Non connecté")
+        if (!m.isConnected) {
+            val host = lastHost ?: throw IllegalStateException("Non connecté")
+            try {
+                m.disconnect()
+            } catch (e: Exception) {
+            }
+            m.connect(host, lastPort)
+            if (!m.isConnected) throw IllegalStateException("La TV ne répond plus : reconnecte-toi.")
+        }
+        return m
+    }
+
+    /** Ouvre un flux, avec une reconnexion automatique en cas de coupure. */
+    private fun openStream(service: String): AdbStream {
+        val m = alive()
+        return try {
+            m.openStream(service)
+        } catch (e: Exception) {
+            try {
+                m.disconnect()
+            } catch (e2: Exception) {
+            }
+            val host = lastHost ?: throw e
+            m.connect(host, lastPort)
+            if (!m.isConnected) throw e
+            m.openStream(service)
         }
     }
 
@@ -169,7 +207,7 @@ class AdbBridge(messenger: BinaryMessenger) {
     private fun push(m: FremoteAdbManager, local: String, remote: String, id: Int) {
         val file = File(local)
         val total = file.length().coerceAtLeast(1)
-        val stream = m.openStream("sync:")
+        val stream = openStream("sync:")
         val out = stream.openOutputStream()
         val input = stream.openInputStream()
         val spec = "$remote,33188".toByteArray(Charsets.UTF_8)

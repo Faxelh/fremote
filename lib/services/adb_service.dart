@@ -248,7 +248,8 @@ class AdbService extends ChangeNotifier {
     return _run(cmd);
   }
 
-  Future<String> _run(String cmd, {Duration timeout = const Duration(seconds: 40)}) async {
+  Future<String> _run(String cmd,
+      {Duration timeout = const Duration(seconds: 40), bool retry = true}) async {
     try {
       if (_useNative) {
         return (await _native
@@ -261,7 +262,13 @@ class AdbService extends ChangeNotifier {
       _lost('La TV ne répond plus aux commandes. Reconnecte-toi.');
       rethrow;
     } on PlatformException catch (e) {
-      throw AdbException(e.message ?? 'Commande impossible');
+      final m = e.message ?? '';
+      // La TV a coupé la session : on se reconnecte et on réessaie une fois.
+      if (retry && (m.contains('connect()') || m.contains('Non connecté'))) {
+        _nativeConnected = false;
+        if (await connect()) return _run(cmd, timeout: timeout, retry: false);
+      }
+      throw AdbException(m.isEmpty ? 'Commande impossible' : m);
     }
   }
 
@@ -298,7 +305,12 @@ class AdbService extends ChangeNotifier {
         _lost('Le transfert vers la TV est bloqué. Reconnecte-toi et réessaie.');
         throw AdbException('Le transfert vers la TV ne progresse plus.');
       } on PlatformException catch (e) {
-        throw AdbException(e.message ?? 'Copie impossible');
+        final m = e.message ?? '';
+        if (m.contains('connect()') || m.contains('Non connecté')) {
+          _nativeConnected = false;
+          throw AdbException('Connexion à la TV perdue : reconnecte-toi et réessaie.');
+        }
+        throw AdbException(m.isEmpty ? 'Copie impossible' : m);
       } finally {
         guard?.cancel();
         _onNativeProgress = null;
