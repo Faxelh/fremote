@@ -1,11 +1,8 @@
-FRemote 1.3
-- Galerie intégrée : tous tes fichiers s'affichent, coche ceux à caster, envoyer ou mettre en diaporama
-- Débogage sans fil : association par code et port personnalisé (installer un APK, apps de la TV, transfert de fichiers)
-- Assistant FRemote : « ouvre Netflix », « ouvre YouTube et va sur la chaîne de H5 », « monte le volume »…
-- Boutons de volume du téléphone → volume de la TV (Android)
-- Clavier synchronisé avec le champ de la TV
-- Pavé numérique bien visible, appli adaptée aux tablettes et au mode paysage
-- Recherche des TV améliorée (balayage du Wi‑Fi)
-- Diffusion créative améliorée : 8 modèles, jusqu'à 30 médias, ordre modifiable
-- Recopie d'écran guidée
-- Langues : français, anglais, espagnol, russe, allemand
+FRemote 1.4
+- Nouvelle icône
+- Clavier refait : le clavier du téléphone écrit en direct sur la TV (et l'AZERTY intégré reste disponible)
+- L'appairage est conservé : reconnexion automatique, et sauvegarde sécurisée qui survit à une réinstallation
+- Apps de la TV / installer un APK : plus de chargement bloqué (délais de garde, messages clairs)
+- iPhone : plus de blocage sur le débogage sans fil (réservé à Android)
+- Apparence : couleur, police et taille du texte (Réglages)
+- Mise en page corrigée (libellés coupés)

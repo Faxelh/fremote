@@ -21,6 +21,7 @@ const _open = 0x4e45504f;
 const _okay = 0x59414b4f;
 const _clse = 0x45534c43;
 const _wrte = 0x45545257;
+const _stls = 0x534c5453;
 
 const _authToken = 1;
 const _authSignature = 2;
@@ -180,7 +181,7 @@ class AdbConnection {
         onError: (Object _) => close(), onDone: close, cancelOnError: true);
     _send(_cnxn, 0x01000000, 256 * 1024, Uint8List.fromList(utf8.encode('host::\u0000')));
     // Laisse le temps d'accepter la demande sur la TV.
-    await _connected.future.timeout(const Duration(seconds: 90), onTimeout: () {
+    await _connected.future.timeout(const Duration(seconds: 60), onTimeout: () {
       throw AdbException('Pas de réponse : accepte « Autoriser le débogage » sur la TV.');
     });
   }
@@ -235,6 +236,14 @@ class AdbConnection {
           onAuthorizationNeeded?.call();
           _send(_auth, _authPublicKey, 0, key.publicKeyPayload('fremote@phone'));
         }
+      case _stls:
+        // Débogage sans fil (TLS) : non pris en charge par ce client.
+        if (!_connected.isCompleted) {
+          _connected.future.catchError((_) {});
+          _connected.completeError(AdbException(
+              'Ce port utilise le débogage sans fil (TLS), disponible depuis Android uniquement.'));
+        }
+        close();
       case _cnxn:
         maxData = m.arg1 > 0 ? m.arg1.clamp(1024, 256 * 1024).toInt() : 4096;
         if (!_connected.isCompleted) _connected.complete();

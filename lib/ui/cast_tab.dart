@@ -332,7 +332,13 @@ class _Tile extends StatelessWidget {
                 children: [
                   Icon(icon, size: 30, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(height: 8),
-                  Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 13)),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -362,19 +368,29 @@ class _Wide extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(icon, color: color),
+                    child: Icon(icon, color: color, size: 22),
                   ),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(label, style: const TextStyle(fontSize: 13.5))),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),

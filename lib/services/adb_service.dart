@@ -140,7 +140,24 @@ class AdbService extends ChangeNotifier {
     }
   }
 
-  Future<bool> connect() async {
+  Future<bool>? _connecting;
+  int? _connectedPort;
+
+  /// Une seule tentative de connexion à la fois (deux connexions en même
+  /// temps se coupaient l'une l'autre et tout restait bloqué).
+  Future<bool> connect() {
+    final tv = AppState.instance.active;
+    if (tv != null && connected && _host == tv.host && _connectedPort == port) {
+      return Future.value(true);
+    }
+    final pending = _connecting;
+    if (pending != null) return pending;
+    final f = _connect().whenComplete(() => _connecting = null);
+    _connecting = f;
+    return f;
+  }
+
+  Future<bool> _connect() async {
     final tv = AppState.instance.active;
     if (tv == null) {
       status = AdbStatus.error;
@@ -148,8 +165,14 @@ class AdbService extends ChangeNotifier {
       notifyListeners();
       return false;
     }
-    if (connected && _host == tv.host) return true;
     if (_host != tv.host) await loadPort();
+    if (!_useNative && port != 5555) {
+      status = AdbStatus.error;
+      message = 'Sur iPhone, seul l\'ADB classique (port 5555) est possible. '
+          'Le débogage sans fil (port qui change, code d\'association) fonctionne depuis Android.';
+      notifyListeners();
+      return false;
+    }
     status = AdbStatus.connecting;
     message = null;
     notifyListeners();
@@ -163,9 +186,11 @@ class AdbService extends ChangeNotifier {
           }
         });
         try {
-          await _native.invokeMethod<bool>('disconnect');
-          await _native.invokeMethod<bool>(
-              'connect', {...await _keys(), 'host': tv.host, 'port': port});
+          await _native
+              .invokeMethod<bool>('connect', {...await _keys(), 'host': tv.host, 'port': port})
+              .timeout(const Duration(seconds: 75));
+        } on TimeoutException {
+          throw AdbException('La TV ne répond pas sur le port $port.');
         } finally {
           t.cancel();
         }
@@ -190,6 +215,7 @@ class AdbService extends ChangeNotifier {
         _conn = c;
       }
       _host = tv.host;
+      _connectedPort = port;
       status = AdbStatus.connected;
       notifyListeners();
       unawaited(refreshApps());
@@ -215,21 +241,59 @@ class AdbService extends ChangeNotifier {
     return _run(cmd);
   }
 
-  Future<String> _run(String cmd, {Duration timeout = const Duration(seconds: 60)}) async {
-    if (_useNative) {
-      return (await _native.invokeMethod<String>('shell', {'cmd': cmd}).timeout(timeout)) ?? '';
+  Future<String> _run(String cmd, {Duration timeout = const Duration(seconds: 40)}) async {
+    try {
+      if (_useNative) {
+        return (await _native
+                .invokeMethod<String>('shell', {'cmd': cmd, 'timeout': timeout.inSeconds})
+                .timeout(timeout + const Duration(seconds: 5))) ??
+            '';
+      }
+      return await _conn!.shell(cmd, timeout: timeout);
+    } on TimeoutException {
+      _lost('La TV ne répond plus aux commandes. Reconnecte-toi.');
+      rethrow;
+    } on PlatformException catch (e) {
+      throw AdbException(e.message ?? 'Commande impossible');
     }
-    return _conn!.shell(cmd, timeout: timeout);
+  }
+
+  void _lost(String why) {
+    _nativeConnected = false;
+    status = AdbStatus.error;
+    message = why;
+    notifyListeners();
   }
 
   Future<void> _push(File f, String remote, void Function(double) onProgress) async {
     if (_useNative) {
-      _onNativeProgress = onProgress;
+      // Délai de garde : si la progression n'avance plus pendant 45 s, on abandonne.
+      final stalled = Completer<void>();
+      Timer? guard;
+      void arm() {
+        guard?.cancel();
+        guard = Timer(const Duration(seconds: 45), () {
+          if (!stalled.isCompleted) stalled.completeError(TimeoutException('bloqué'));
+        });
+      }
+
+      _onNativeProgress = (p) {
+        arm();
+        onProgress(p);
+      };
+      arm();
       try {
-        await _native.invokeMethod<bool>('push', {'local': f.path, 'remote': remote, 'id': 0});
+        await Future.any([
+          _native.invokeMethod<bool>('push', {'local': f.path, 'remote': remote, 'id': 0}),
+          stalled.future,
+        ]);
+      } on TimeoutException {
+        _lost('Le transfert vers la TV est bloqué. Reconnecte-toi et réessaie.');
+        throw AdbException('Le transfert vers la TV ne progresse plus.');
       } on PlatformException catch (e) {
         throw AdbException(e.message ?? 'Copie impossible');
       } finally {
+        guard?.cancel();
         _onNativeProgress = null;
       }
       return;

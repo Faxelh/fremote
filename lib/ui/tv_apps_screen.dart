@@ -271,8 +271,40 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
         body: !adb.connected
             ? _setup()
             : adb.loadingApps && adb.apps.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : RefreshIndicator(
+                ? const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 12),
+                        Text('Lecture des apps de la TV…'),
+                      ],
+                    ),
+                  )
+                : adb.apps.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.apps_outage, size: 48),
+                              const SizedBox(height: 12),
+                              Text(adb.message ?? 'Aucune app trouvée.', textAlign: TextAlign.center),
+                              const SizedBox(height: 12),
+                              FilledButton.icon(
+                                onPressed: () async {
+                                  adb.disconnect();
+                                  if (await adb.connect()) await adb.refreshApps();
+                                },
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Réessayer'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : RefreshIndicator(
                     onRefresh: adb.refreshApps,
                     child: ListView.builder(
                       padding: const EdgeInsets.only(bottom: 96),

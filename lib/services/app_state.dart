@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:quick_actions/quick_actions.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../protocol/identity.dart';
@@ -52,9 +53,35 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool get connected => status == ConnStatus.connected && _conn != null;
   RemoteConnection? get connection => _conn;
 
+  /// Copie de secours (trousseau iPhone / stockage sécurisé Android) :
+  /// l'appairage et la liste des TV survivent à une réinstallation.
+  static const _vault = FlutterSecureStorage();
+
+  Future<String?> _vaultRead(String k) async {
+    try {
+      return await _vault.read(key: k);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _vaultWrite(String k, String v) async {
+    try {
+      await _vault.write(key: k, value: v);
+    } catch (_) {}
+  }
+
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
-    final tvJson = _prefs.getString('tvs');
+    var tvJson = _prefs.getString('tvs');
+    if (tvJson == null) {
+      tvJson = await _vaultRead('tvs');
+      if (tvJson != null) await _prefs.setString('tvs', tvJson);
+    }
+    if (_prefs.getString('identity') == null) {
+      final saved = await _vaultRead('identity');
+      if (saved != null) await _prefs.setString('identity', saved);
+    }
     if (tvJson != null) {
       tvs = (jsonDecode(tvJson) as List)
           .map((e) => TvDevice.fromJson(Map<String, dynamic>.from(e as Map)))
@@ -75,6 +102,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (idJson != null) {
       _identity = ClientIdentity.fromJson(
           Map<String, dynamic>.from(jsonDecode(idJson) as Map));
+      unawaited(_vaultWrite('identity', idJson));
     }
     status = active == null ? ConnStatus.noTv : ConnStatus.idle;
     WidgetsBinding.instance.addObserver(this);
@@ -87,7 +115,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // ---------- Persistance ----------
 
   Future<void> _saveTvs() async {
-    await _prefs.setString('tvs', jsonEncode(tvs.map((t) => t.toJson()).toList()));
+    final json = jsonEncode(tvs.map((t) => t.toJson()).toList());
+    await _prefs.setString('tvs', json);
+    unawaited(_vaultWrite('tvs', json));
     if (activeId != null) await _prefs.setString('activeTv', activeId!);
   }
 
@@ -99,7 +129,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (existing != null) return existing;
     final created = await compute(generateIdentity, 'FRemote');
     _identity = created;
-    await _prefs.setString('identity', jsonEncode(created.toJson()));
+    final json = jsonEncode(created.toJson());
+    await _prefs.setString('identity', json);
+    unawaited(_vaultWrite('identity', json));
     return created;
   }
 
@@ -231,17 +263,30 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       status = ConnStatus.idle;
       message = 'Connexion perdue';
       notifyListeners();
+      _scheduleReconnect();
     };
     try {
       await c.connect();
     } catch (e) {
       await c.close();
       if (activeId != tv.id) return false;
-      status = ConnStatus.needsPairing;
-      message = 'La TV a refusé la connexion : refais l\'appairage.';
+      // L'appairage est conservé : on ne le redemande que si la TV refuse
+      // clairement le certificat, sinon on réessaie tout seul.
+      final refused = e is HandshakeException || e is TlsException ||
+          '$e'.contains('CERTIFICATE') || '$e'.contains('fermée');
+      if (refused && _refusals >= 1) {
+        status = ConnStatus.needsPairing;
+        message = 'La TV a refusé la connexion : refais l\'appairage.';
+      } else {
+        if (refused) _refusals++;
+        status = ConnStatus.idle;
+        message = 'Connexion interrompue, nouvelle tentative…';
+        _scheduleReconnect();
+      }
       notifyListeners();
       return false;
     }
+    _refusals = 0;
     if (activeId != tv.id) {
       await c.close();
       return false;
@@ -251,6 +296,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     message = null;
     notifyListeners();
     return true;
+  }
+
+  int _refusals = 0;
+  Timer? _retry;
+  bool _foreground = true;
+
+  /// Reconnexion automatique (la TV reste appairée).
+  void _scheduleReconnect() {
+    _retry?.cancel();
+    _retry = Timer(const Duration(seconds: 3), () {
+      if (_foreground && !connected && active?.paired == true) connect();
+    });
   }
 
   // ---------- Commandes ----------
@@ -266,13 +323,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Tape un caractère sur la TV : en touche si possible, sinon en texte.
-  Future<void> typeChar(String ch) async {
-    if (!await connect()) return;
-    final code = keysMode ? TvKey.forChar(ch) : null;
-    if (code != null) {
-      _conn?.sendKey(code);
-    } else {
-      _conn?.sendText(ch);
+  Future<void> typeChar(String ch) => typeText(ch);
+
+  /// Tape du texte sur la TV. Si la TV a signalé un champ de saisie actif,
+  /// le texte passe par la méthode de saisie (comme l'app Google TV) ;
+  /// sinon chaque caractère est envoyé comme une touche.
+  Future<void> typeText(String text) async {
+    if (text.isEmpty || !await connect()) return;
+    final c = _conn;
+    if (c == null) return;
+    if (!keysMode || c.imeReady) {
+      c.sendText(text);
+      return;
+    }
+    for (final ch in text.split('')) {
+      final code = TvKey.forChar(ch);
+      if (code != null) {
+        c.sendKey(code);
+      } else {
+        c.sendText(ch);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 25));
     }
   }
 
@@ -390,8 +461,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _foreground = true;
       if (active?.paired == true) connect();
     } else if (state == AppLifecycleState.paused) {
+      _foreground = false;
+      _retry?.cancel();
       _dropConnection();
       if (active != null && status == ConnStatus.connected) {
         status = ConnStatus.idle;

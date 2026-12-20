@@ -44,7 +44,10 @@ class FRemoteAdbManager(certPem: String, keyPem: String, private val name: Strin
 
 class AdbBridge(messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "fremote/adb")
-    private val worker = Executors.newSingleThreadExecutor()
+    // Plusieurs fils : une commande lente ne bloque plus toutes les autres.
+    private val worker = Executors.newCachedThreadPool()
+    private val timer = Executors.newScheduledThreadPool(1)
+    private var connectedTo: String? = null
     private val main = Handler(Looper.getMainLooper())
     private var manager: FRemoteAdbManager? = null
 
@@ -79,10 +82,23 @@ class AdbBridge(messenger: BinaryMessenger) {
                     }
                     "connect" -> {
                         val m = manager(call)
-                        if (m.isConnected) {
-                            ok(result, true)
-                        } else {
-                            ok(result, m.connect(call.argument<String>("host")!!, call.argument<Int>("port")!!))
+                        val host = call.argument<String>("host")!!
+                        val port = call.argument<Int>("port")!!
+                        val target = "$host:$port"
+                        synchronized(this) {
+                            if (m.isConnected && connectedTo == target) {
+                                ok(result, true)
+                            } else {
+                                if (m.isConnected) {
+                                    try {
+                                        m.disconnect()
+                                    } catch (e: Exception) {
+                                    }
+                                }
+                                val done = m.connect(host, port)
+                                if (done || m.isConnected) connectedTo = target
+                                ok(result, m.isConnected)
+                            }
                         }
                     }
                     "isConnected" -> ok(result, manager?.isConnected == true)
@@ -91,12 +107,23 @@ class AdbBridge(messenger: BinaryMessenger) {
                             manager?.disconnect()
                         } catch (e: Exception) {
                         }
+                        connectedTo = null
                         ok(result, true)
                     }
                     "shell" -> {
                         val m = manager ?: throw IllegalStateException("Non connecté")
                         val stream = m.openStream("shell:" + call.argument<String>("cmd")!!)
-                        ok(result, readAll(stream))
+                        val seconds = (call.argument<Int>("timeout") ?: 40).toLong()
+                        // Délai de garde : on ferme le flux s'il ne se termine pas.
+                        val guard = timer.schedule(Runnable {
+                            try {
+                                stream.close()
+                            } catch (e: Exception) {
+                            }
+                        }, seconds, TimeUnit.SECONDS)
+                        val out = readAll(stream)
+                        guard.cancel(false)
+                        ok(result, out)
                     }
                     "push" -> {
                         val m = manager ?: throw IllegalStateException("Non connecté")

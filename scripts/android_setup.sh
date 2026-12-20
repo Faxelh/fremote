@@ -40,3 +40,7 @@ EOF
 fi
 echo "Gradle prêt :"
 tail -n 25 "$APP"
+
+# Icône de l'application (assets/icon) et dépendances
+flutter pub get
+dart run flutter_launcher_icons || echo "Icône : génération ignorée"

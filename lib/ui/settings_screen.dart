@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart' hide Text;
 
 import '../services/app_state.dart';
+import '../services/appearance.dart';
 import '../services/updater.dart';
 import 'devices_screen.dart';
 import 'help_screen.dart';
@@ -34,6 +35,33 @@ class SettingsScreen extends StatelessWidget {
     if (ok == true) await app.setDeviceName(c.text);
   }
 
+  Future<void> _pickFont(BuildContext context) async {
+    final look = AppearanceService.instance;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Police'),
+        children: [
+          for (final f in AppearanceService.fonts)
+            SimpleDialogOption(
+              onPressed: () {
+                look.setFont(f.family);
+                Navigator.pop(ctx);
+              },
+              child: Row(
+                children: [
+                  Icon(f.family == look.font ? Icons.radio_button_checked : Icons.radio_button_off,
+                      size: 20),
+                  const SizedBox(width: 12),
+                  Text(f.name, style: TextStyle(fontFamily: f.family, fontSize: 17)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _pickLanguage(BuildContext context) async {
     final loc = LocaleService.instance;
     final code = await showDialog<String>(
@@ -63,7 +91,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppState.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([app, LocaleService.instance]),
+      listenable: Listenable.merge([app, LocaleService.instance, AppearanceService.instance]),
       builder: (context, _) => Scaffold(
         appBar: AppBar(title: const Text('Réglages')),
         body: ListView(
@@ -101,6 +129,54 @@ class SettingsScreen extends StatelessWidget {
                 value: app.volumeKeys,
                 onChanged: app.setVolumeKeys,
               ),
+            const Divider(),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text('Apparence', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: const Text('Couleur'),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    for (final c in AppearanceService.accents)
+                      GestureDetector(
+                        onTap: () => AppearanceService.instance.setAccent(c),
+                        child: CircleAvatar(
+                          radius: 16,
+                          backgroundColor: Color(c),
+                          child: AppearanceService.instance.accent == c
+                              ? const Icon(Icons.check, size: 18, color: Colors.white)
+                              : null,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.font_download_outlined),
+              title: const Text('Police'),
+              subtitle: Text(AppearanceService.instance.fontName),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _pickFont(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.format_size),
+              title: const Text('Taille du texte'),
+              subtitle: Slider(
+                value: AppearanceService.instance.textScale,
+                min: 0.85,
+                max: 1.3,
+                divisions: 9,
+                label: '${(AppearanceService.instance.textScale * 100).round()} %',
+                onChanged: AppearanceService.instance.setTextScale,
+              ),
+            ),
             ListTile(
               leading: const Icon(Icons.translate),
               title: const Text('Langue'),

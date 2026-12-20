@@ -217,6 +217,9 @@ class RemoteConnection {
             ..message(3, edit)));
   }
 
+  /// La TV a signalé un champ de saisie : le texte peut passer par la saisie (IME).
+  bool get imeReady => _hasImeCounter || _hasFieldCounter;
+
   bool get voiceSupported => (_activeFeatures & _voiceFeature) != 0;
 
   /// Démarre une session vocale (Assistant) : la TV se met à écouter.

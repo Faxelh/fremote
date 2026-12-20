@@ -13,3 +13,7 @@ plutil -replace LSApplicationQueriesSchemes -json '["sidestore","altstore"]' "$P
 plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$PLIST"
 plutil -lint "$PLIST"
 echo "Info.plist mis à jour."
+
+# Icône de l'application
+flutter pub get
+dart run flutter_launcher_icons || echo "Icône : génération ignorée"

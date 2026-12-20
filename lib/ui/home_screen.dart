@@ -4,7 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../services/app_state.dart';
 import 'apps_tab.dart';
-import 'azerty_tab.dart';
+import 'keyboard_tab.dart';
 import 'cast_tab.dart';
 import 'devices_screen.dart';
 import 'keyboard_sheet.dart';
@@ -195,7 +195,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     CastTab(onOpenRemote: () => setState(() => _tab = 1)),
                     RemoteTab(onKeyboard: () => setState(() => _tab = 2)),
-                    const AzertyTab(),
+                    // Construit seulement quand l'onglet est ouvert (sinon le clavier
+                    // du téléphone s'ouvrirait au démarrage).
+                    _tab == 2 ? const KeyboardTab() : const SizedBox.shrink(),
                     const TouchpadTab(),
                     const AppsTab(),
                   ],

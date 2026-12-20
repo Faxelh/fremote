@@ -17,6 +17,13 @@ FRemote utilise le même protocole que l'app officielle Google TV (*Android TV R
 - ⚡ **Raccourcis** (appui long sur l'icône) sur iPhone et Android
 - 🧩 **Widget d'écran d'accueil Android** (power, volume, muet, lecture, clavier)
 
+### Nouveautés 1.4
+
+- 🎨 **Nouvelle icône** et **apparence** réglable : couleur, police, taille du texte
+- ⌨️ **Clavier du téléphone synchronisé en direct** avec la TV (AZERTY intégré en option)
+- 🔐 **Appairage conservé** : reconnexion automatique, sauvegarde sécurisée (trousseau iPhone / stockage sécurisé Android)
+- 🛠️ ADB : plus de chargement infini (connexion unique, délais de garde)
+
 ### Nouveautés 1.3
 
 - 🖼️ **Galerie intégrée** : tous les fichiers du téléphone s'affichent, on coche ce qu'on veut (Caster, Transfert, Diffusion créative)
