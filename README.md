@@ -1,6 +1,15 @@
-# Fremote
+<p align="center"><img src="assets/icon/icon.png" width="108" alt="Icône de Fremote"></p>
+
+# Fremote 📺
 
 Télécommande **Google TV / Android TV** pour **iPhone et Android**, écrite en Flutter par Faxel Kwadio.
+
+| Appareil | Fichier | Installation |
+|---|---|---|
+| 🍎 iPhone | `Fremote.ipa` | [Avec SideStore](#-iphone) |
+| 🤖 Android | `Fremote.apk` | [Directement sur le téléphone](#-android) |
+
+Tous les fichiers sont dans les [**Releases**](https://github.com/Faxelh/fremote/releases). Fremote s'installe aussi depuis [Cinevo](https://github.com/Faxelh/Cinevo) et [Music](https://github.com/Faxelh/Music), dans **Réglages › Nos applications**.
 
 Fremote parle le même protocole que l'app officielle Google TV (*Android TV Remote v2*). Aucune app à installer sur la télé — mais selon ce que tu veux en faire, deux réglages de la TV sont à activer.
 
@@ -13,7 +22,7 @@ Tout est gratuit, sans compte, sans publicité et sans abonnement.
 
 ---
 
-## Ce que Fremote sait faire
+## ✨ Ce que Fremote sait faire
 
 ### Télécommande et saisie
 
@@ -59,7 +68,7 @@ Tout est gratuit, sans compte, sans publicité et sans abonnement.
 
 ---
 
-## Ce que Fremote ne peut pas faire
+## 🚧 Ce que Fremote ne peut pas faire
 
 Autant le dire tout de suite, ces limites ne viennent pas de l'app :
 
@@ -71,17 +80,27 @@ Autant le dire tout de suite, ces limites ne viennent pas de l'app :
 
 ---
 
-## Installer
+## 📲 Installer
 
-**Android** — ouvre l'APK sur le téléphone et autorise les sources inconnues. Les mises à jour suivantes se font depuis l'app.
+### 🤖 Android
 
-**iPhone** — installe `Fremote.ipa` avec **Sideloadly** en le laissant **signer l'app avec ton identifiant Apple**. N'active pas *No‑resign* : l'IPA publiée n'est pas signée. Au premier lancement, accepte l'accès au **réseau local**. Avec SideStore ou AltStore, ajoute plutôt la source :
+Télécharge **`Fremote.apk`** depuis la version `android-…` la plus récente des [Releases](https://github.com/Faxelh/fremote/releases), ouvre-le sur le téléphone et autorise les sources inconnues. Les mises à jour suivantes se font depuis l'app.
+
+### 🍎 iPhone
+
+**Le plus simple : SideStore ou AltStore.** Ajoute cette source, puis installe Fremote :
 
 ```
 https://github.com/Faxelh/fremote/releases/download/ios-source/source.json
 ```
 
-## Première utilisation
+Pas encore de SideStore ? Le [guide d'installation](https://github.com/Faxelh/Cinevo/blob/main/docs/INSTALLATION-SIDESTORE.md) explique tout, avec un PC Windows.
+
+**Avec un ordinateur** : installe `Fremote.ipa` avec **Sideloadly** en le laissant **signer l'app avec ton identifiant Apple**. N'active pas *No‑resign* : l'IPA publiée n'est pas signée. Avec un identifiant gratuit, l'app est à réinstaller tous les 7 jours.
+
+Au premier lancement, accepte l'accès au **réseau local** : sans lui, Fremote ne voit pas la TV.
+
+## 🚀 Première utilisation
 
 1. Le téléphone et la TV sur le **même Wi‑Fi**.
 2. Ouvre Fremote : la TV apparaît dans « Sur ce Wi‑Fi ». Sinon, bouton **Adresse IP**.
@@ -91,7 +110,7 @@ Pour l'écran tactile, l'installation d'APK et le transfert de fichiers : active
 
 ---
 
-## Compiler sans Mac, avec GitHub Actions
+## 🔧 Compiler sans Mac, avec GitHub Actions
 
 Les dossiers `android/` et `ios/` ne sont pas dans le dépôt : `flutter create` les reconstruit pendant la compilation.
 
@@ -103,7 +122,7 @@ Les dossiers `android/` et `ios/` ne sont pas dans le dépôt : `flutter create`
 
 `.github/workflows/unzip.yml` déballe un `Fremote.zip` déposé à la racine, commite le contenu et lance la compilation. `scripts/android_setup.sh` ajoute les dépendances natives et supprime les fichiers d'anciennes versions avant le build.
 
-## Structure
+## 📁 Structure
 
 ```
 lib/
@@ -125,7 +144,7 @@ scripts/      android_setup.sh · sidestore_source.py
 tool/         patch_ios.sh
 ```
 
-## Comment ça marche
+## 🧠 Comment ça marche
 
 - **Appairage** : TLS sur le port 6467, certificat client généré sur le téléphone, secret vérifié par SHA‑256.
 - **Commandes** : protobuf sur le port 6466, écrit à la main (pas de protoc).
@@ -133,7 +152,7 @@ tool/         patch_ios.sh
 - **ADB** : sur Android, libadb‑android et Conscrypt pour le débogage sans fil ; sur iPhone, une implémentation ADB en Dart pur, limitée au port 5555.
 - **Traductions** : les textes français servent de clés, `i18n_strings.dart` porte les quatre autres langues.
 
-## Historique
+## 🔢 Historique
 
 Le détail de chaque version est dans [`NOUVEAUTES.md`](NOUVEAUTES.md), que l'app affiche aussi dans l'écran des mises à jour. Les grandes étapes :
 
@@ -147,8 +166,21 @@ Le détail de chaque version est dans [`NOUVEAUTES.md`](NOUVEAUTES.md), que l'ap
 | 1.7 | Boutons de volume sur iPhone, version alignée sur le changelog |
 | 1.8 | Envoyer à la TV : liens, historique daté, favoris, sites fréquents |
 | 1.9 | Raccourcis : une icône rejoue un chemin dans une app de la TV |
-| 2.0 | Écran tactile, installation d'APK en flux, partage de la TV entre deux téléphones |
+| 2.0 | Écran tactile, installation d'APK en flux |
+| 2.1 | Partage automatique de la TV entre deux téléphones, raccourcis qui visent un bouton par son nom |
 
-## Licence
+## 🧩 Mes autres projets
+
+| Projet | Description | Appareils |
+|---|---|---|
+| 🎬 [**Cinevo**](https://github.com/Faxelh/Cinevo) | Téléchargement de vidéos et de sons, lecteur avec sous-titres, navigateur intégré | iPhone · Android · Windows |
+| 🎶 [**Music**](https://github.com/Faxelh/Music) | Lecteur de musique : bibliothèque, égaliseur, paroles, playlists et mix automatiques | iPhone · Android |
+| 💻 [**Nyx Downloader**](https://github.com/Faxelh/Nyx-Downloader-3.0.0) | Téléchargement de vidéos et de sons, avec convertisseur MP3 et MP4 | Windows |
+
+## 👤 Auteur
+
+Créé par **Faxel Kwadio** ([@Faxelh](https://github.com/Faxelh)), développeur autodidacte : je crée des applications utiles pour mon quotidien et celui des autres.
+
+## 📄 Licence
 
 GPL‑3.0.
