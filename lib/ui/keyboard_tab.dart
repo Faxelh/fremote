@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../protocol/keycodes.dart';
+import '../services/vibre.dart';
 import '../services/app_state.dart';
 import '../services/i18n.dart';
 import 'azerty_tab.dart';
@@ -106,25 +107,21 @@ class _PhoneKeyboardState extends State<PhoneKeyboard> {
     }
     final deletions = old.length - p;
     final insertion = value.substring(p);
-    for (var i = 0; i < deletions; i++) {
-      await app.sendKey(TvKey.del);
-    }
-    if (insertion.isNotEmpty) await app.typeText(insertion);
     if (mounted) setState(() {});
+    await app.taper(deletions, insertion);
   }
 
   Future<void> _clearAll() async {
     final n = _c.text.length + 2;
-    for (var i = 0; i < n; i++) {
-      await app.sendKey(TvKey.del);
-    }
+    _lastLocalEdit = DateTime.now();
     _c.clear();
     _last = '';
     if (mounted) setState(() {});
+    await app.taper(n, '');
   }
 
   Future<void> _enter() async {
-    HapticFeedback.mediumImpact();
+    Vibre.mediumImpact();
     await app.sendKey(TvKey.enter);
   }
 
@@ -235,7 +232,7 @@ class _Action extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: () {
-              HapticFeedback.selectionClick();
+              Vibre.selectionClick();
               onTap();
             },
             child: SizedBox(

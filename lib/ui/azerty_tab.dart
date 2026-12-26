@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/services.dart';
 
 import '../protocol/keycodes.dart';
+import '../services/vibre.dart';
 import '../services/app_state.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
@@ -48,7 +48,7 @@ class _AzertyTabState extends State<AzertyTab> {
       };
 
   void _type(String ch) {
-    HapticFeedback.selectionClick();
+    Vibre.selectionClick();
     final upper = _layer != _Layer.numbers && (_shift || _caps);
     final out = upper ? ch.toUpperCase() : ch;
     app.typeChar(out);
@@ -59,15 +59,15 @@ class _AzertyTabState extends State<AzertyTab> {
   }
 
   void _backspace() {
-    HapticFeedback.selectionClick();
-    app.sendKey(TvKey.del);
+    Vibre.selectionClick();
+    app.taper(1, '');
     if (_typed.isNotEmpty) {
       setState(() => _typed = _typed.substring(0, _typed.length - 1));
     }
   }
 
   void _enter() {
-    HapticFeedback.mediumImpact();
+    Vibre.mediumImpact();
     app.sendKey(TvKey.enter);
     setState(() => _typed = '');
   }
@@ -176,7 +176,7 @@ class _AzertyTabState extends State<AzertyTab> {
                     onPressed: () {
                       final n = _shown.length + 2;
                       for (var i = 0; i < n; i++) {
-                        app.sendKey(TvKey.del);
+                        app.taper(1, '');
                       }
                       setState(() => _typed = '');
                     },
@@ -215,7 +215,7 @@ class _AzertyTabState extends State<AzertyTab> {
                       onTap: _backspace,
                       onLongPress: () {
                         for (var i = 0; i < 10; i++) {
-                          app.sendKey(TvKey.del);
+                          app.taper(1, '');
                         }
                         setState(() => _typed = '');
                       }),

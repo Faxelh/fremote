@@ -1,3 +1,11 @@
+Fremote 2.4.0
+- Clavier : en tapant vite, les lettres arrivaient parfois dans le désordre sur la TV. Elles partent maintenant une par une, dans l'ordre
+- Clavier : la TV n'est plus rendue à une autre télécommande pendant que tu écris
+- Nouveau réglage : vibration des touches (iPhone et Android)
+- Le nouveau nom de l'appareil est envoyé à la TV tout de suite
+- Un réglage abîmé n'empêche plus Fremote de s'ouvrir
+- Emojis et caractères spéciaux envoyés entiers
+
 Fremote 2.3.0
 - Adresse MAC : écris seulement les lettres et les chiffres, Fremote place les « : » tout seul (et les points d'une adresse IP)
 - Infrarouge : « Trouver mon code ». TV allumée, Fremote envoie les codes et voit lui-même lequel fait bouger le volume, puis le vérifie deux fois

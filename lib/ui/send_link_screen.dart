@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/vibre.dart';
 import '../services/adb_service.dart';
 import '../services/app_state.dart';
 import '../services/i18n.dart';
@@ -263,7 +264,7 @@ class _SendLinkScreenState extends State<SendLinkScreen> {
       }
       await _retenir(lien);
       if (!mounted) return;
-      HapticFeedback.mediumImpact();
+      Vibre.mediumImpact();
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(tr('Envoyé à la TV.'))));
     } catch (e) {
@@ -276,7 +277,7 @@ class _SendLinkScreenState extends State<SendLinkScreen> {
     if (_texte.isEmpty) return;
     await app.typeText(_texte);
     if (!mounted) return;
-    HapticFeedback.selectionClick();
+    Vibre.selectionClick();
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(tr('Texte envoyé à la TV.'))));
   }

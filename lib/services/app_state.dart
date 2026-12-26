@@ -13,6 +13,7 @@ import '../protocol/identity.dart';
 import '../protocol/keycodes.dart';
 import '../protocol/pairing.dart';
 import '../protocol/remote.dart';
+import 'vibre.dart';
 import 'hors_wifi.dart';
 import 'models.dart';
 
@@ -55,24 +56,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
-    final tvJson = _prefs.getString('tvs');
-    if (tvJson != null) {
-      tvs = (jsonDecode(tvJson) as List)
-          .map((e) => TvDevice.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
-    }
+    tvs = _liste('tvs', TvDevice.fromJson) ?? [];
     activeId = _prefs.getString('activeTv');
     deviceName = _prefs.getString('deviceName') ?? 'Fremote';
     keysMode = _prefs.getBool('keysMode') ?? true;
     volumeKeys = _prefs.getBool('volumeKeys') ?? true;
     partageAuto = _prefs.getBool('partageAuto') ?? true;
+    Vibre.actif = _prefs.getBool('vibration') ?? true;
     if (active == null && tvs.isNotEmpty) activeId = tvs.first.id;
-    final appsJson = _prefs.getString('apps');
-    apps = appsJson == null
-        ? TvApp.defaults()
-        : (jsonDecode(appsJson) as List)
-            .map((e) => TvApp.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList();
+    apps = _liste('apps', TvApp.fromJson) ?? TvApp.defaults();
     final idJson = _prefs.getString('identity');
     if (idJson != null) {
       _identity = ClientIdentity.fromJson(
@@ -89,6 +81,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   // ---------- Persistance ----------
+
+  /// Liste gardée dans le téléphone. Une donnée abîmée ne doit jamais empêcher
+  /// l'app de s'ouvrir : elle est ignorée.
+  List<T>? _liste<T>(String cle, T Function(Map<String, dynamic>) lire) {
+    final json = _prefs.getString(cle);
+    if (json == null) return null;
+    try {
+      return (jsonDecode(json) as List)
+          .map((e) => lire(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> _saveTvs() async {
     await _prefs.setString('tvs', jsonEncode(tvs.map((t) => t.toJson()).toList()));
@@ -430,10 +436,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
-  Future<void> sendText(String text) async {
-    if (!await connect()) return;
-    _conn?.sendText(text);
-  }
+  Future<void> sendText(String text) => _aLaSuite(() async {
+        if (!await connect()) return;
+        _conn?.sendText(text);
+        _armerInactivite();
+      });
 
   /// Tape un caractère sur la TV : en touche si possible, sinon en texte.
   Future<void> typeChar(String ch) => typeText(ch);
@@ -441,15 +448,34 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// Tape du texte sur la TV. Si la TV a signalé un champ de saisie actif,
   /// le texte passe par la méthode de saisie (comme l'app Google TV) ;
   /// sinon chaque caractère est envoyé comme une touche.
-  Future<void> typeText(String text) async {
+  Future<void> typeText(String text) => taper(0, text);
+
+  /// Efface puis écrit. Tout passe à la suite : en tapant vite, les lettres
+  /// partaient en même temps et arrivaient dans le désordre sur la TV.
+  Future<void> taper(int effacer, String text) => _aLaSuite(() async {
+        for (var i = 0; i < effacer; i++) {
+          await sendKey(TvKey.del);
+        }
+        await _ecrire(text);
+      });
+
+  Future<void> _frappe = Future<void>.value();
+
+  Future<void> _aLaSuite(Future<void> Function() travail) =>
+      _frappe = _frappe.then((_) => travail()).catchError((Object _) {});
+
+  Future<void> _ecrire(String text) async {
     if (text.isEmpty || !await connect()) return;
+    // Écrire, c'est se servir de la TV : elle n'est pas rendue pendant la saisie.
+    _armerInactivite();
     final c = _conn;
     if (c == null) return;
     if (!keysMode || c.imeReady) {
       c.sendText(text);
       return;
     }
-    for (final ch in text.split('')) {
+    for (final rune in text.runes) {
+      final ch = String.fromCharCode(rune);
       final code = TvKey.forChar(ch);
       if (code != null) {
         c.sendKey(code);
@@ -458,12 +484,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }
       await Future<void>.delayed(const Duration(milliseconds: 25));
     }
+    _armerInactivite();
   }
 
   Future<void> setDeviceName(String name) async {
     deviceName = name.trim().isEmpty ? 'Fremote' : name.trim();
     await _prefs.setString('deviceName', deviceName);
     notifyListeners();
+    // La TV n'apprend le nom qu'à la connexion : on se reconnecte tout de suite.
+    if (connected) {
+      _dropConnection();
+      status = ConnStatus.idle;
+      await connect();
+    }
   }
 
   /// Émis quand un bouton de volume du téléphone part vers la TV.
@@ -497,6 +530,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setVibration(bool v) async {
+    Vibre.actif = v;
+    if (v) Vibre.mediumImpact();
+    await _prefs.setBool('vibration', v);
+    notifyListeners();
+  }
+
   Future<void> setKeysMode(bool v) async {
     keysMode = v;
     await _prefs.setBool('keysMode', v);
@@ -506,6 +546,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> launch(String link) async {
     if (!await connect()) return;
     _conn?.launch(link);
+    _armerInactivite();
   }
 
   // ---------- Apps ----------

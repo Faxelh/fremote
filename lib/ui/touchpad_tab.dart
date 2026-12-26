@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/services.dart';
 
 import '../protocol/keycodes.dart';
+import '../services/vibre.dart';
 import '../services/app_state.dart';
 import 'widgets.dart';
 import 'i18n_text.dart';
@@ -34,7 +34,7 @@ class _TouchpadTabState extends State<TouchpadTab> {
         app.sendKey(down ? TvKey.down : TvKey.up);
         _acc = Offset(0, _acc.dy - (down ? _step : -_step));
       }
-      HapticFeedback.selectionClick();
+      Vibre.selectionClick();
     }
   }
 
@@ -49,11 +49,11 @@ class _TouchpadTabState extends State<TouchpadTab> {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {
-                HapticFeedback.mediumImpact();
+                Vibre.mediumImpact();
                 app.sendKey(TvKey.center);
               },
               onLongPressStart: (_) {
-                HapticFeedback.heavyImpact();
+                Vibre.heavyImpact();
                 setState(() => _hint = 'OK maintenu…');
                 app.sendKey(TvKey.center, direction: KeyDirection.startLong);
               },

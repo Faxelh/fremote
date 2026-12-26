@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/services.dart';
 
 import '../protocol/keycodes.dart';
+import '../services/vibre.dart';
 import '../services/adb_service.dart';
 import '../services/app_state.dart';
 import '../services/i18n.dart';
@@ -344,7 +344,7 @@ class _ShortcutEditScreenState extends State<ShortcutEditScreen> {
     if (r.touches.isEmpty) return;
     if (_pas >= r.touches.length) _pas = 0;
     app.sendKey(r.touches[_pas]);
-    HapticFeedback.selectionClick();
+    Vibre.selectionClick();
     setState(() => _pas = _pas + 1 >= r.touches.length ? 0 : _pas + 1);
   }
 
@@ -356,7 +356,7 @@ class _ShortcutEditScreenState extends State<ShortcutEditScreen> {
   }
 
   void _appui(int code) {
-    HapticFeedback.selectionClick();
+    Vibre.selectionClick();
     // L'appui part vraiment vers la TV : on enregistre en naviguant.
     app.sendKey(code);
     if (!_enregistre) return;

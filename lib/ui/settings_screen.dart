@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../services/app_state.dart';
 import '../services/appearance.dart';
 import '../services/updater.dart';
+import '../services/vibre.dart';
 import 'devices_screen.dart';
 import 'help_screen.dart';
 import 'hors_wifi_screen.dart';
@@ -233,6 +234,13 @@ class SettingsScreen extends StatelessWidget {
                   'Après une minute sans action, Fremote rend la main ; il la reprend dès que tu appuies.'),
               value: app.partageAuto,
               onChanged: app.setPartageAuto,
+            ),
+            if (!Platform.isWindows) SwitchListTile(
+              secondary: const Icon(Icons.vibration),
+              title: const Text('Vibration des touches'),
+              subtitle: const Text('Un petit retour sous le doigt à chaque appui.'),
+              value: Vibre.actif,
+              onChanged: app.setVibration,
             ),
             if (!Platform.isWindows) SwitchListTile(
               secondary: const Icon(Icons.volume_up_outlined),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/services.dart';
 
+import '../services/vibre.dart';
 import '../services/app_state.dart';
 import '../services/models.dart';
 import 'apk_install.dart';
@@ -118,7 +118,7 @@ class AppsTab extends StatelessWidget {
                 _AppTile(
                   app: a,
                   onTap: () {
-                    HapticFeedback.lightImpact();
+                    Vibre.lightImpact();
                     app.launch(a.link);
                   },
                   onLongPress: () => _remove(context, a),

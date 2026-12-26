@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/services.dart';
 
+import '../services/vibre.dart';
 import '../services/app_state.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
@@ -40,7 +40,7 @@ class _TvButtonState extends State<TvButton> {
   Timer? _timer;
 
   void _fire() {
-    HapticFeedback.lightImpact();
+    Vibre.lightImpact();
     widget.onPressed();
   }
 

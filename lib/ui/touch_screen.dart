@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/services.dart';
 
 import '../protocol/keycodes.dart';
+import '../services/vibre.dart';
 import '../services/adb_service.dart';
 import '../services/app_state.dart';
 import '../services/i18n.dart';
@@ -96,7 +96,7 @@ class _TouchScreenState extends State<TouchScreen> {
     final x = (local.dx / vue.width * _largeur).round().clamp(0, _largeur - 1);
     final y = (local.dy / vue.height * _hauteur).round().clamp(0, _hauteur - 1);
     if (_envoi) return;
-    HapticFeedback.selectionClick();
+    Vibre.selectionClick();
     setState(() {
       _envoi = true;
       _erreur = null;
@@ -117,7 +117,7 @@ class _TouchScreenState extends State<TouchScreen> {
     int px(double v) => (v / vue.width * _largeur).round().clamp(0, _largeur - 1);
     int py(double v) => (v / vue.height * _hauteur).round().clamp(0, _hauteur - 1);
     if (_envoi) return;
-    HapticFeedback.selectionClick();
+    Vibre.selectionClick();
     setState(() {
       _envoi = true;
       _erreur = null;
