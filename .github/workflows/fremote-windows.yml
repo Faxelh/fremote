@@ -1,0 +1,145 @@
+# Construit Fremote pour Windows et publie Fremote-Setup.exe dans « Releases »
+# (version « windows-NUMÉRO ») : l'app y trouve ensuite ses mises à jour.
+name: Fremote – Windows
+
+on:
+  workflow_dispatch:
+  # Après chaque compilation iPhone + Android réussie ou non.
+  workflow_run:
+    workflows: ["Build Fremote"]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/fremote-windows.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fremote-windows
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Installateur Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Vérifier que la version Windows est dans le dépôt
+        id: code
+        run: |
+          if [ -f packaging/windows/fremote.iss ]; then
+            echo "pret=oui" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Déposez FRemote.zip à la racine : ce build se relancera tout seul."
+          fi
+
+      - name: Lire la version
+        if: steps.code.outputs.pret == 'oui'
+        run: |
+          VERSION=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml | head -1 | tr -d '[:space:]')
+          echo "APP_VERSION=${VERSION:-1.0.0}" >> "$GITHUB_ENV"
+          echo "APP_BUILD=$(( $(date -u +%s) / 60 ))" >> "$GITHUB_ENV"
+
+      - uses: subosito/flutter-action@v2
+        if: steps.code.outputs.pret == 'oui'
+        with:
+          channel: stable
+          cache: true
+
+      - name: Projet Windows
+        if: steps.code.outputs.pret == 'oui'
+        run: |
+          set -e
+          flutter config --enable-windows-desktop
+          flutter create --platforms=windows --org com.faxel --project-name fremote .
+          cp packaging/windows/app_icon.ico windows/runner/resources/app_icon.ico
+          # Une fenêtre en hauteur, comme une télécommande.
+          sed -i 's/size(1280, 720)/size(480, 800)/; s/L"fremote"/L"Fremote"/' windows/runner/main.cpp
+          sed -i 's/VALUE "FileDescription", "fremote"/VALUE "FileDescription", "Fremote"/; s/VALUE "ProductName", "fremote"/VALUE "ProductName", "Fremote"/' windows/runner/Runner.rc
+          grep -n 'size(\|Create(' windows/runner/main.cpp
+          flutter pub get
+
+      - name: Contrôle du code et tests
+        if: steps.code.outputs.pret == 'oui'
+        continue-on-error: true
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings || true
+          flutter test
+
+      - name: Compiler
+        if: steps.code.outputs.pret == 'oui'
+        run: |
+          # Pas de --build-number : Windows limite chaque partie de la version à 65535.
+          flutter build windows --release --build-name="$APP_VERSION" --build-number=0 \
+            --dart-define=APP_VERSION="$APP_VERSION" --dart-define=APP_BUILD="$APP_BUILD"
+
+      - name: Bibliothèques Visual C++
+        if: steps.code.outputs.pret == 'oui'
+        shell: pwsh
+        run: |
+          # Sans elles, Fremote ne s'ouvre pas sur un Windows tout neuf.
+          foreach ($d in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            Copy-Item "$env:SystemRoot\System32\$d" build\windows\x64\runner\Release\
+          }
+          Get-ChildItem build\windows\x64\runner\Release | Select-Object Name, Length
+
+      - name: Installateur
+        if: steps.code.outputs.pret == 'oui'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=$env:APP_VERSION" packaging\windows\fremote.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup a échoué" }
+
+      - name: Installer puis ouvrir Fremote pour de vrai
+        if: steps.code.outputs.pret == 'oui'
+        shell: pwsh
+        run: |
+          Start-Process packaging\windows\Output\Fremote-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Fremote\fremote.exe"
+          if (-not (Test-Path $exe)) { throw "Fremote n'est pas installé." }
+          Get-Process fremote -ErrorAction SilentlyContinue | Stop-Process -Force
+          $p = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 15
+          if ($p.HasExited) { throw "Fremote s'est fermé tout seul (code $($p.ExitCode))." }
+          try {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $img = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $img.Save("$PWD\ecran.png")
+          } catch { Write-Host "Capture impossible : $_" }
+          Stop-Process -Id $p.Id -Force
+          "- Fremote s'installe et reste ouvert 15 secondes" >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        if: steps.code.outputs.pret == 'oui'
+        with:
+          name: Fremote-Windows
+          path: |
+            packaging/windows/Output/Fremote-Setup.exe
+            ecran.png
+
+      - name: Publier
+        if: steps.code.outputs.pret == 'oui'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release create "windows-$APP_BUILD" packaging/windows/Output/Fremote-Setup.exe \
+            --repo "$GITHUB_REPOSITORY" --title "Fremote Windows $APP_VERSION" --latest=false \
+            --target main --notes-file NOUVEAUTES.md
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName' \
+            | grep -E '^windows-[0-9]+$' | sort -t- -k2 -n -r | tail -n +6 \
+            | xargs -r -I{} gh release delete {} --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
