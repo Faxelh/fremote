@@ -7,6 +7,7 @@ import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
 import '../services/hors_wifi.dart';
 import '../services/i18n.dart';
+import '../services/recherche_ir.dart';
 import 'i18n_text.dart';
 import 'palette.dart';
 
@@ -30,46 +31,21 @@ class HorsWifiScreen extends StatelessWidget {
             builder: (_) => _EssaiInfrarouge(marque: choix.$1, telecommandes: choix.$2)));
   }
 
-  Future<void> _associer(BuildContext context) async {
-    final etat = await HorsWifi.instance.associer();
-    if (!context.mounted) return;
-    switch (etat) {
-      case 'visible':
-        _dire(context, 'Téléphone visible 2 minutes. Sur la TV, ajoute un accessoire Bluetooth et choisis ce téléphone.');
-      case 'refuse':
-        _dire(context, 'Autorise les appareils à proximité pour que Fremote utilise le Bluetooth.');
-      default:
-        _dire(context, 'Le Bluetooth n\'a pas pu s\'ouvrir. Allume-le, puis réessaie.');
-    }
-  }
-
-  Future<void> _dejaAssocie(BuildContext context) async {
-    final liste = await HorsWifi.instance.appareils();
-    if (!context.mounted) return;
-    if (liste.isEmpty) {
-      _dire(context, 'Aucun appareil associé. Commence par « Associer la TV ».');
+  Future<void> _trouver(BuildContext context) async {
+    if (!await AppState.instance.connect()) {
+      if (context.mounted) {
+        _dire(context, 'Allume la TV et connecte Fremote en Wi‑Fi : c\'est comme ça qu\'il voit la TV réagir.');
+      }
       return;
     }
-    final choix = await showDialog<(String, String)>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Choisis ta TV'),
-        children: [
-          for (final a in liste)
-            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, a), child: Text(a.$1)),
-        ],
-      ),
-    );
-    if (choix == null || !context.mounted) return;
-    _dire(context, 'Connexion en cours…');
-    final ok = await HorsWifi.instance.connecter(choix.$1, choix.$2);
+    final t = await HorsWifi.instance.pourRecherche();
     if (!context.mounted) return;
-    _dire(
-        context,
-        ok
-            ? 'C\'est prêt : la TV reconnaît Fremote comme une télécommande.'
-            : 'La TV n\'a pas répondu. Allume-la, puis associe-la de nouveau.');
+    await Navigator.push(
+        context, MaterialPageRoute<void>(builder: (_) => _RechercheAuto(telecommandes: t)));
   }
+
+  Future<void> _bluetooth(BuildContext context) => Navigator.push(
+      context, MaterialPageRoute<void>(builder: (_) => const _RechercheBluetooth()));
 
   Future<void> _mac(BuildContext context) async {
     final h = HorsWifi.instance;
@@ -108,9 +84,38 @@ class HorsWifiScreen extends StatelessWidget {
   }
 
   Future<void> _testerReveil(BuildContext context) async {
-    final ok = await HorsWifi.instance.reveiller(AppState.instance.active?.host);
+    final app = AppState.instance;
+    if (await app.tvRepond(ms: 1500)) {
+      if (context.mounted) {
+        _dire(context, 'La TV répond déjà sur le réseau : le bouton Allumer passe par le Wi‑Fi. '
+            'Pour ce test, éteins la TV et attends une minute.');
+      }
+      return;
+    }
     if (!context.mounted) return;
-    _dire(context, ok ? 'Réveil envoyé à la TV…' : 'Le réveil n\'est pas parti : connecte cet appareil au même réseau.');
+    _dire(context, 'Réveil envoyé à la TV…');
+    if (!await HorsWifi.instance.reveiller(app.active?.host)) {
+      if (context.mounted) {
+        _dire(context, 'Le réveil n\'est pas parti : connecte cet appareil au même réseau.');
+      }
+      return;
+    }
+    for (var i = 0; i < 15; i++) {
+      if (await app.tvRepond(ms: 1500)) {
+        if (context.mounted) _dire(context, 'La TV s\'est réveillée par le réseau.');
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    if (context.mounted) {
+      _dire(context, 'La TV n\'a pas réagi : elle coupe sans doute son Wi‑Fi en veille. '
+          'Utilise l\'infrarouge ou le Bluetooth, ou branche-la par câble.');
+    }
+  }
+
+  static String _code(HorsWifi h) {
+    final c = h.touches[TvKey.power] ?? h.touches[TvKey.volumeUp] ?? '';
+    return c.startsWith('raw') ? '' : c;
   }
 
   @override
@@ -138,22 +143,24 @@ class HorsWifiScreen extends StatelessWidget {
               _Bloc(
                 icone: Icons.settings_remote,
                 titre: 'Infrarouge',
-                pret: h.infrarougePret,
+                pret: h.infrarougePret && h.codeSur,
                 texte: !h.aInfrarouge
                     ? 'Ce téléphone n\'a pas d\'émetteur infrarouge. Utilise le Bluetooth ci-dessous.'
-                    : h.infrarougePret
-                        ? '${tr(h.marque ?? 'Télécommande trouvée par essais')}\n'
-                            '${h.touches[TvKey.power]!.startsWith('raw') ? '' : h.touches[TvKey.power]}'
-                        : 'Comme une vraie télécommande, sans aucun réseau. Toutes les marques.',
+                    : !h.infrarougePret
+                        ? 'Comme une vraie télécommande, sans aucun réseau. TV allumée, Fremote essaie les codes et voit lui-même lequel marche.'
+                        : h.codeSur
+                            ? '${tr(h.marque ?? 'Télécommande trouvée par essais')}\n${_code(h)}'
+                            : 'Ce code n\'a jamais été vérifié. Relance la recherche : Fremote voit lui-même quand la TV réagit.',
                 boutons: [
                   if (h.aInfrarouge)
                     FilledButton(
-                      onPressed: () => _infrarouge(context),
-                      child: Text(h.infrarougePret ? 'Changer de marque' : 'Choisir la marque'),
-                    ),
-                  if (h.infrarougePret)
+                        onPressed: () => _trouver(context), child: const Text('Trouver mon code')),
+                  if (h.aInfrarouge)
                     TextButton(
-                      onPressed: () => h.infrarouge(h.touches[TvKey.power] ?? ''),
+                        onPressed: () => _infrarouge(context), child: const Text('Choisir la marque')),
+                  if (h.touches[TvKey.power] != null)
+                    TextButton(
+                      onPressed: () => h.infrarouge(h.touches[TvKey.power]!),
                       child: const Text('Tester'),
                     ),
                   if (h.infrarougePret)
@@ -171,15 +178,12 @@ class HorsWifiScreen extends StatelessWidget {
                     ? 'Il faut Android 9 ou plus récent.'
                     : h.bluetoothPret
                         ? (h.bluetoothNom ?? '')
-                        : h.association
-                            ? 'En attente de la TV… Sur la TV : Paramètres › Télécommandes et accessoires › Ajouter un accessoire.'
-                            : 'La TV voit ton téléphone comme une télécommande. À associer une fois, TV allumée. '
-                                'L\'allumage depuis la veille dépend du modèle de TV.',
+                        : 'La TV voit ton téléphone comme une télécommande. À associer une fois, TV allumée. '
+                            'L\'allumage depuis la veille dépend du modèle de TV.',
                 boutons: [
                   if (h.aBluetooth)
-                    FilledButton(onPressed: () => _associer(context), child: const Text('Associer la TV')),
-                  if (h.aBluetooth && !h.bluetoothPret)
-                    TextButton(onPressed: () => _dejaAssocie(context), child: const Text('Déjà associée')),
+                    FilledButton(
+                        onPressed: () => _bluetooth(context), child: const Text('Chercher ma TV')),
                   if (h.bluetoothPret)
                     TextButton(onPressed: h.oublierBluetooth, child: const Text('Oublier')),
                 ],
@@ -333,8 +337,11 @@ class _ChoixMarqueState extends State<_ChoixMarque> {
 
 /// Essaie les codes d'allumage un par un jusqu'à ce que la TV réagisse.
 class _EssaiInfrarouge extends StatefulWidget {
-  const _EssaiInfrarouge({required this.marque, required this.telecommandes});
+  const _EssaiInfrarouge({required this.marque, required this.telecommandes, this.volumeTrouve = false});
   final String? marque;
+
+  /// Le volume marche déjà : il reste à trouver l'allumage.
+  final bool volumeTrouve;
   final List<Telecommande> telecommandes;
 
   @override
@@ -345,6 +352,9 @@ class _EssaiInfrarougeState extends State<_EssaiInfrarouge> {
   int _i = 0;
   bool _envoye = false;
   bool _echec = false;
+
+  /// La TV a réagi une fois : on renvoie le même code pour en être sûr.
+  bool _verifie = false;
   Timer? _defile;
 
   int get _total => widget.telecommandes.length;
@@ -366,7 +376,10 @@ class _EssaiInfrarougeState extends State<_EssaiInfrarouge> {
   }
 
   void _aller(int pas) {
-    setState(() => _i = (_i + pas).clamp(0, _total - 1));
+    setState(() {
+      _i = (_i + pas).clamp(0, _total - 1);
+      _verifie = false;
+    });
     _envoyer();
   }
 
@@ -398,7 +411,21 @@ class _EssaiInfrarougeState extends State<_EssaiInfrarouge> {
 
   Future<void> _trouve() async {
     _arreter();
+    if (!_verifie) {
+      setState(() {
+        _verifie = true;
+        _envoye = false;
+      });
+      return;
+    }
     await HorsWifi.instance.choisirTelecommande(widget.marque, widget.telecommandes[_i]);
+    if (!mounted) return;
+    Navigator.pop(context);
+  }
+
+  Future<void> _volumeSeul() async {
+    await HorsWifi.instance.choisirTelecommande(
+        widget.marque, {...widget.telecommandes.first}..remove(TvKey.power));
     if (!mounted) return;
     Navigator.pop(context);
   }
@@ -425,6 +452,21 @@ class _EssaiInfrarougeState extends State<_EssaiInfrarouge> {
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted(context)),
           ),
+          if (widget.volumeTrouve) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Code du volume trouvé et vérifié. Il reste l\'allumage : envoie ce code, la TV doit s\'éteindre ou s\'allumer.',
+              textAlign: TextAlign.center,
+            ),
+          ],
+          if (_verifie && !_envoye) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'On vérifie : attends que la TV ait fini, puis renvoie le même code. Elle doit réagir une deuxième fois.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: defile ? null : _envoyer,
@@ -438,6 +480,12 @@ class _EssaiInfrarougeState extends State<_EssaiInfrarouge> {
               icon: Icon(defile ? Icons.stop : Icons.fast_forward),
               label: Text(defile ? 'Arrêter' : 'Essayer tous les codes à la suite'),
             ),
+          const SizedBox(height: 16),
+          Text(
+            'Doute sur l\'émetteur ? Filme le haut de ce téléphone avec un autre : à chaque envoi, une lumière violette clignote.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.muted(context), fontSize: 13),
+          ),
           const SizedBox(height: 24),
           if (_echec)
             const Text('L\'émetteur infrarouge n\'a pas répondu.', textAlign: TextAlign.center)
@@ -448,7 +496,7 @@ class _EssaiInfrarougeState extends State<_EssaiInfrarouge> {
             FilledButton.tonalIcon(
               onPressed: _trouve,
               icon: const Icon(Icons.check),
-              label: const Text('Oui, garder ce code'),
+              label: Text(_verifie ? 'Oui, garder ce code' : 'Oui, elle a réagi'),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -463,6 +511,9 @@ class _EssaiInfrarougeState extends State<_EssaiInfrarouge> {
                 ),
               ],
             ),
+            if (fini && !defile && widget.volumeTrouve)
+              TextButton(
+                  onPressed: _volumeSeul, child: const Text('Garder seulement le volume')),
             if (fini && !defile)
               Text(
                 widget.marque == null || HorsWifi.instance.aChercher.contains(widget.marque)
@@ -473,6 +524,252 @@ class _EssaiInfrarougeState extends State<_EssaiInfrarouge> {
               ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// La TV réelle, vue par la recherche : infrarouge d'un côté, volume par Wi‑Fi de l'autre.
+class _TvEcoutee implements EcouteTv {
+  @override
+  bool get connectee => AppState.instance.connected;
+  @override
+  bool get allumee => AppState.instance.connection?.isOn != false;
+  @override
+  int get volume => AppState.instance.connection?.volume ?? 0;
+  @override
+  int get volumeMax => AppState.instance.connection?.volumeMax ?? 0;
+
+  @override
+  Future<bool> infrarouge(String code) {
+    AppState.instance.resterConnecte();
+    return HorsWifi.instance.infrarouge(code);
+  }
+
+  @override
+  Future<void> touche(int code) async => AppState.instance.connection?.sendKey(code);
+
+  @override
+  Future<void> attendre(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+}
+
+/// Fremote envoie les codes et regarde le volume de la TV bouger.
+class _RechercheAuto extends StatefulWidget {
+  const _RechercheAuto({required this.telecommandes});
+  final List<Telecommande> telecommandes;
+
+  @override
+  State<_RechercheAuto> createState() => _RechercheAutoState();
+}
+
+class _RechercheAutoState extends State<_RechercheAuto> {
+  RechercheIr? _recherche;
+  int _fait = 0;
+  int _total = 0;
+  FinRecherche? _fin;
+
+  @override
+  void dispose() {
+    _recherche?.arreter();
+    super.dispose();
+  }
+
+  Future<void> _lancer() async {
+    final r = RechercheIr(_TvEcoutee(), widget.telecommandes);
+    setState(() {
+      _recherche = r;
+      _fin = null;
+      _fait = 0;
+    });
+    final (fin, possibles) = await r.lancer((fait, total) {
+      if (mounted) {
+        setState(() {
+          _fait = fait;
+          _total = total;
+        });
+      }
+    });
+    if (!mounted) return;
+    setState(() {
+      _recherche = null;
+      _fin = fin;
+    });
+    if (possibles.isEmpty) return;
+    await Navigator.pushReplacement(
+        context,
+        MaterialPageRoute<void>(
+            builder: (_) => _EssaiInfrarouge(
+                  marque: null,
+                  telecommandes: possibles,
+                  volumeTrouve: fin == FinRecherche.trouve,
+                )));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final encours = _recherche != null;
+    final fin = switch (_fin) {
+      FinRecherche.rien =>
+        'Aucun code connu ne fait réagir cette TV. Rapproche-toi à 2 mètres et recommence, ou utilise le Bluetooth.',
+      FinRecherche.sansVolume =>
+        'La TV n\'annonce pas son volume (barre de son ou ampli branché ?). Choisis plutôt la marque et essaie les codes à la main.',
+      FinRecherche.deconnectee => 'La liaison Wi‑Fi avec la TV s\'est coupée. Reconnecte Fremote, puis recommence.',
+      FinRecherche.emetteur => 'L\'émetteur infrarouge n\'a pas répondu.',
+      _ => null,
+    };
+    return Scaffold(
+      appBar: AppBar(title: const Text('Trouver mon code')),
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          Icon(Icons.settings_remote, size: 64, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 16),
+          const Text(
+            'Pointe le haut du téléphone vers la TV, à moins de 4 mètres.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 17),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Laisse la TV allumée et ne bouge plus : Fremote envoie les codes et s\'arrête dès que le volume bouge. Environ une minute.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.muted(context)),
+          ),
+          const SizedBox(height: 24),
+          if (encours) ...[
+            LinearProgressIndicator(value: _total == 0 ? null : _fait / _total),
+            const SizedBox(height: 8),
+            Text(
+              trf('Code {n} sur {total}', {'n': '$_fait', 'total': '$_total'}),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton(onPressed: _recherche?.arreter, child: const Text('Arrêter')),
+          ] else
+            FilledButton.icon(
+              onPressed: _lancer,
+              icon: const Icon(Icons.search),
+              label: Text(_fin == null ? 'Commencer' : 'Recommencer'),
+            ),
+          if (fin != null) ...[
+            const SizedBox(height: 24),
+            Text(fin, textAlign: TextAlign.center),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Le téléphone cherche la TV, puis s'y associe comme télécommande.
+class _RechercheBluetooth extends StatefulWidget {
+  const _RechercheBluetooth();
+
+  @override
+  State<_RechercheBluetooth> createState() => _RechercheBluetoothState();
+}
+
+class _RechercheBluetoothState extends State<_RechercheBluetooth> {
+  final h = HorsWifi.instance;
+  String? _etat;
+  String? _choisie;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _chercher());
+  }
+
+  @override
+  void dispose() {
+    unawaited(h.arreterRecherche());
+    super.dispose();
+  }
+
+  Future<void> _chercher() async {
+    setState(() => _choisie = null);
+    final etat = await h.chercher();
+    if (mounted) setState(() => _etat = etat);
+  }
+
+  void _associer(String adresse) {
+    setState(() => _choisie = adresse);
+    h.jumeler(adresse);
+  }
+
+  String? _message() {
+    if (h.enAssociation != null) {
+      return 'Association en cours… Accepte sur le téléphone et sur la TV si un code s\'affiche.';
+    }
+    if (_choisie != null && h.bluetoothAdresse == _choisie && h.echecBluetooth == null) {
+      return 'C\'est prêt : la TV reconnaît Fremote comme une télécommande.';
+    }
+    switch (h.echecBluetooth) {
+      case 'service':
+        return 'Ce téléphone ne permet pas de servir de télécommande Bluetooth.';
+      case 'refus':
+        return 'L\'association a été refusée ou a expiré. Rouvre « Ajouter un accessoire » sur la TV, puis recommence.';
+      case 'liaison':
+        return 'La TV est associée mais n\'accepte pas les touches. Supprime l\'association dans le Bluetooth du téléphone et de la TV, puis recommence.';
+    }
+    return switch (_etat) {
+      'refuse' => 'Autorise les appareils à proximité pour que Fremote utilise le Bluetooth.',
+      'eteint' => 'Allume le Bluetooth, puis relance la recherche.',
+      'absent' || 'erreur' => 'Le Bluetooth n\'a pas pu s\'ouvrir. Allume-le, puis réessaie.',
+      _ => !h.recherche && _etat != null && h.trouves.isEmpty
+          ? 'Aucune TV trouvée. Vérifie que la page « Ajouter un accessoire » est ouverte sur la TV.'
+          : null,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Chercher ma TV')),
+      body: ListenableBuilder(
+        listenable: h,
+        builder: (context, _) {
+          final message = _message();
+          final occupe = h.enAssociation != null;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Text(
+                'Sur la TV, ouvre Paramètres › Télécommandes et accessoires › Ajouter un accessoire, et laisse cette page ouverte.',
+                style: TextStyle(fontSize: 16),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'La TV n\'affichera pas ton téléphone : c\'est ici que la TV apparaît. Touche son nom.',
+                style: TextStyle(color: AppColors.muted(context)),
+              ),
+              const SizedBox(height: 12),
+              if (h.recherche || occupe) const LinearProgressIndicator(),
+              if (message != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(message, style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              for (final t in h.trouves)
+                ListTile(
+                  leading: Icon(t.$3 ? Icons.tv : Icons.bluetooth),
+                  title: Text(t.$1),
+                  trailing: h.bluetoothAdresse == t.$2
+                      ? const Icon(Icons.check_circle, color: Colors.green)
+                      : null,
+                  onTap: occupe ? null : () => _associer(t.$2),
+                ),
+              const SizedBox(height: 12),
+              if (!h.recherche && !occupe)
+                OutlinedButton(onPressed: _chercher, child: const Text('Chercher de nouveau')),
+              if (h.bluetoothPret && !occupe)
+                TextButton(
+                  onPressed: () => h.parBluetooth(TvKey.home),
+                  child: const Text('Essayer : aller à l\'accueil de la TV'),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -28,16 +28,27 @@ class HorsWifi extends ChangeNotifier {
   String get tv => _tv;
   String? marque;
   Telecommande touches = {};
+
+  /// Vrai quand la TV a réagi deux fois au code. Un code seulement supposé
+  /// ne doit jamais empêcher les autres voies d'essayer.
+  bool codeSur = false;
   String? bluetoothNom;
   String? bluetoothAdresse;
   String? mac;
 
-  /// Vrai pendant qu'on attend que la TV s'associe en Bluetooth.
-  bool association = false;
+  /// Bluetooth : recherche en cours, TV trouvées (nom, adresse, sans doute une TV),
+  /// adresse en cours d'association et raison du dernier échec.
+  bool recherche = false;
+  List<(String, String, bool)> trouves = [];
+  String? enAssociation;
+  String? echecBluetooth;
 
   bool get infrarougePret => aInfrarouge && touches.isNotEmpty;
   bool get bluetoothPret => aBluetooth && bluetoothAdresse != null;
   bool get pret => infrarougePret || bluetoothPret;
+
+  /// Au moins une voie a fait ses preuves sur cette TV.
+  bool get pretSur => (infrarougePret && codeSur) || bluetoothPret;
 
   Future<void> init(SharedPreferences prefs, String? tv) async {
     _prefs = prefs;
@@ -58,6 +69,7 @@ class HorsWifi extends ChangeNotifier {
     final json = _prefs.getString('horsWifi_$_tv') ?? _prefs.getString('horsWifi_');
     marque = null;
     touches = {};
+    codeSur = false;
     bluetoothNom = null;
     bluetoothAdresse = null;
     mac = null;
@@ -66,6 +78,7 @@ class HorsWifi extends ChangeNotifier {
         final d = Map<String, dynamic>.from(jsonDecode(json) as Map);
         marque = d['marque'] as String?;
         touches = lireTouches(d['touches'] as Map? ?? const {});
+        codeSur = d['sur'] == true;
         bluetoothNom = d['btNom'] as String?;
         bluetoothAdresse = d['btAdresse'] as String?;
         mac = d['mac'] as String?;
@@ -83,6 +96,7 @@ class HorsWifi extends ChangeNotifier {
       jsonEncode({
         'marque': marque,
         'touches': {for (final e in touches.entries) '${e.key}': e.value},
+        'sur': codeSur,
         'btNom': bluetoothNom,
         'btAdresse': bluetoothAdresse,
         'mac': mac,
@@ -122,6 +136,16 @@ class HorsWifi extends ChangeNotifier {
     return _toutes;
   }
 
+  /// Toutes les télécommandes connues, la plus répandue d'abord, sans doublon.
+  Future<List<Telecommande>> pourRecherche() async {
+    final m = await marques();
+    final vues = <String>{};
+    return [
+      for (final t in [..._toutes, ...m.values.expand((l) => l)])
+        if (vues.add('${t[TvKey.power]} ${t[TvKey.volumeUp]}')) t,
+    ];
+  }
+
   @visibleForTesting
   static (Map<String, List<Telecommande>>, List<Telecommande>) analyser(Map<dynamic, dynamic> base) {
     final marques = <String, List<Telecommande>>{
@@ -146,6 +170,7 @@ class HorsWifi extends ChangeNotifier {
   Future<void> choisirTelecommande(String? nom, Telecommande t) async {
     marque = nom;
     touches = t;
+    codeSur = t.isNotEmpty;
     await _enregistrer();
   }
 
@@ -198,8 +223,14 @@ class HorsWifi extends ChangeNotifier {
     if (!pret) return false;
     // Un appui long compte pour un appui ; sa fin n'a rien à envoyer.
     if (direction == KeyDirection.endLong) return true;
-    final code = touches[touche];
-    if (aInfrarouge && code != null && await infrarouge(code)) return true;
+    final code = aInfrarouge ? touches[touche] : null;
+    // L'infrarouge n'a pas de retour : il ne passe devant que s'il a fait ses preuves.
+    if (codeSur && code != null && await infrarouge(code)) return true;
+    if (await parBluetooth(touche)) return true;
+    return code != null && await infrarouge(code);
+  }
+
+  Future<bool> parBluetooth(int touche) async {
     final u = usage(touche);
     final adresse = bluetoothAdresse;
     if (!aBluetooth || adresse == null || u == null) return false;
@@ -217,10 +248,27 @@ class HorsWifi extends ChangeNotifier {
   Future<dynamic> _evenement(MethodCall call) async {
     if (call.method != 'bluetooth') return null;
     final d = Map<String, dynamic>.from(call.arguments as Map);
-    if (d['etat'] == 'connecte' && association) {
-      association = false;
-      await _retenir('${d['nom']}', '${d['adresse']}');
+    final nom = '${d['nom']}';
+    final adresse = '${d['adresse']}';
+    switch (d['etat']) {
+      case 'tv' || 'autre':
+        final tele = d['etat'] == 'tv';
+        trouves = [
+          for (final t in trouves)
+            if (t.$2 != adresse) t,
+          (nom, adresse, tele),
+        ]..sort((a, b) => a.$3 == b.$3 ? a.$1.toLowerCase().compareTo(b.$1.toLowerCase()) : (a.$3 ? -1 : 1));
+      case 'finRecherche':
+        recherche = false;
+      case 'connecte' when enAssociation == adresse:
+        enAssociation = null;
+        echecBluetooth = null;
+        await _retenir(nom, adresse);
+      case 'echec' when enAssociation == adresse:
+        enAssociation = null;
+        echecBluetooth = nom;
     }
+    notifyListeners();
     return null;
   }
 
@@ -230,9 +278,12 @@ class HorsWifi extends ChangeNotifier {
     await _enregistrer();
   }
 
-  /// Rend le téléphone visible. Réponse : visible, refuse, absent ou erreur.
-  Future<String> associer() async {
-    association = true;
+  /// Cherche les TV autour. Réponse : recherche, eteint, refuse, absent ou erreur.
+  Future<String> chercher() async {
+    trouves = [];
+    echecBluetooth = null;
+    enAssociation = null;
+    recherche = true;
     notifyListeners();
     String etat;
     try {
@@ -240,29 +291,33 @@ class HorsWifi extends ChangeNotifier {
     } catch (_) {
       etat = 'erreur';
     }
-    if (etat != 'visible') association = false;
+    if (etat != 'recherche') recherche = false;
     notifyListeners();
     return etat;
   }
 
-  /// Appareils déjà associés au téléphone (nom, adresse).
-  Future<List<(String, String)>> appareils() async {
+  Future<void> arreterRecherche() async {
+    recherche = false;
     try {
-      final l = await _canal.invokeListMethod<Map<dynamic, dynamic>>('appareils');
-      return [for (final m in l ?? const <Map<dynamic, dynamic>>[]) ('${m['nom']}', '${m['adresse']}')];
-    } catch (_) {
-      return const [];
-    }
+      await _canal.invokeMethod<bool>('arreterRecherche');
+    } catch (_) {}
   }
 
-  Future<bool> connecter(String nom, String adresse) async {
-    association = false;
-    var ok = false;
+  /// Associe la TV choisie ; la suite arrive par [_evenement].
+  Future<void> jumeler(String adresse) async {
+    recherche = false;
+    echecBluetooth = null;
+    enAssociation = adresse;
+    notifyListeners();
+    var parti = false;
     try {
-      ok = await _canal.invokeMethod<bool>('connecter', adresse) ?? false;
+      parti = await _canal.invokeMethod<bool>('jumeler', adresse) ?? false;
     } catch (_) {}
-    if (ok) await _retenir(nom, adresse);
-    return ok;
+    if (!parti) {
+      enAssociation = null;
+      echecBluetooth = 'service';
+      notifyListeners();
+    }
   }
 
   Future<void> oublierBluetooth() async {
@@ -308,14 +363,17 @@ class HorsWifi extends ChangeNotifier {
     try {
       final s = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
       s.broadcastEnabled = true;
-      for (var i = 0; i < 3; i++) {
+      // Une puce Wi‑Fi en veille n'écoute que par moments : on insiste deux secondes.
+      for (var i = 0; i < 10; i++) {
         for (final c in cibles) {
-          try {
-            // L'iPhone refuse la diffusion générale ; l'adresse directe passe.
-            if (s.send(paquet, InternetAddress(c), 9) > 0) parti = true;
-          } catch (_) {}
+          for (final port in const [9, 7]) {
+            try {
+              // L'iPhone refuse la diffusion générale ; l'adresse directe passe.
+              if (s.send(paquet, InternetAddress(c), port) > 0) parti = true;
+            } catch (_) {}
+          }
         }
-        await Future<void>.delayed(const Duration(milliseconds: 120));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
       }
       s.close();
     } catch (_) {}

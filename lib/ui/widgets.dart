@@ -162,7 +162,7 @@ class StatusBanner extends StatelessWidget {
         action = FilledButton(onPressed: onPair, child: const Text('Appairer'));
       case ConnStatus.unreachable:
         text = app.message ?? 'TV injoignable';
-        final direct = HorsWifi.instance.pret;
+        final direct = HorsWifi.instance.pretSur;
         if (!direct) color = scheme.errorContainer;
         action = Row(
           mainAxisSize: MainAxisSize.min,

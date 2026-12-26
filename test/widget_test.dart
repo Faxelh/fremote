@@ -12,9 +12,77 @@ import 'package:fremote/protocol/proto.dart';
 import 'package:fremote/protocol/keycodes.dart';
 import 'package:fremote/services/hors_wifi.dart';
 import 'package:fremote/services/nos_applis.dart';
+import 'package:fremote/services/recherche_ir.dart';
 import 'package:pointycastle/export.dart';
 
+/// Une TV d'essai qui ne réagit qu'à ses propres codes, avec un peu de retard.
+class _FausseTv implements EcouteTv {
+  _FausseTv({this.plus, this.marche, this.muette = false, this.volume = 20});
+  final String? plus;
+  final String? marche;
+  final bool muette;
+  final _retards = <(int, int)>[];
+  int _temps = 0;
+
+  @override
+  bool connectee = true;
+  @override
+  bool allumee = true;
+  @override
+  int volume;
+  @override
+  int volumeMax = 100;
+
+  void _dans(int ms, int pas) => _retards.add((_temps + ms, pas));
+
+  @override
+  Future<bool> infrarouge(String code) async {
+    if (code == plus) _dans(250, 1);
+    if (code == marche) allumee = false;
+    return true;
+  }
+
+  @override
+  Future<void> touche(int code) async {
+    if (!muette) _dans(100, code == TvKey.volumeUp ? 1 : -1);
+  }
+
+  @override
+  Future<void> attendre(int ms) async {
+    _temps += ms;
+    for (final r in _retards.where((r) => r.$1 <= _temps).toList()) {
+      volume = (volume + r.$2).clamp(0, volumeMax);
+      _retards.remove(r);
+    }
+  }
+}
+
 void main() {
+  group('recherche du code infrarouge', () {
+    final teles = <Telecommande>[
+      for (var i = 0; i < 60; i++) {TvKey.power: 'NEC:$i:1', TvKey.volumeUp: 'NEC:$i:2'},
+    ];
+    Future<(FinRecherche, List<Telecommande>)> essai(_FausseTv tv) =>
+        RechercheIr(tv, teles).lancer((_, __) {});
+
+    test('trouve la bonne télécommande, même volume au maximum', () async {
+      for (final depart in [0, 20, 100]) {
+        final (fin, l) = await essai(_FausseTv(plus: 'NEC:41:2', volume: depart));
+        expect(fin, FinRecherche.trouve);
+        expect(l.single[TvKey.power], 'NEC:41:1');
+      }
+    });
+    test('un code qui éteint la TV devient le code d\'allumage', () async {
+      final (fin, l) = await essai(_FausseTv(marche: 'NEC:7:2'));
+      expect(fin, FinRecherche.eteinte);
+      expect(l.first[TvKey.power], 'NEC:7:2');
+    });
+    test('dit quand rien ne marche ou quand le volume est caché', () async {
+      expect((await essai(_FausseTv())).$1, FinRecherche.rien);
+      expect((await essai(_FausseTv(muette: true, plus: 'NEC:3:2'))).$1, FinRecherche.sansVolume);
+    });
+  });
+
   test('base infrarouge : chaque télécommande sait allumer la TV', () {
     final base = jsonDecode(File('assets/ir/tv.json').readAsStringSync()) as Map;
     final (marques, toutes) = HorsWifi.analyser(base);

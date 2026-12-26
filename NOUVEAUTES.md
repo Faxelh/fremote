@@ -1,3 +1,10 @@
+Fremote 2.3.0
+- Infrarouge : « Trouver mon code ». TV allumée, Fremote envoie les codes et voit lui-même lequel fait bouger le volume, puis le vérifie deux fois
+- Bluetooth : c'est maintenant le téléphone qui cherche la TV. Une Google TV n'affiche jamais un téléphone dans sa recherche d'accessoires
+- Corrigé : un mauvais code infrarouge enregistré bloquait le réveil réseau, le Bluetooth et la reconnexion Wi‑Fi
+- Le Wi‑Fi est repris en premier dès que la TV répond, et le bouton Allumer envoie aussi le réveil réseau
+- Réveil par le réseau : envoi plus insistant, et le test dit si la TV s'est vraiment réveillée
+
 Fremote 2.2.0
 - Nouveau : Fremote pour Windows. Le clavier de l'ordinateur devient la télécommande (flèches, Entrée, Échap, volume…)
 - Nos applications : Cinevo, Music et Nyx Downloader s'obtiennent depuis Fremote (Réglages)

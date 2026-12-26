@@ -1,7 +1,7 @@
 name: fremote
 description: "Fremote — télécommande Google TV pour iPhone et Android."
 publish_to: 'none'
-version: 2.2.0+19
+version: 2.3.0+19
 
 environment:
   sdk: ^3.8.0

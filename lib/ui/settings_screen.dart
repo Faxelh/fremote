@@ -208,7 +208,7 @@ class SettingsScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.power_settings_new),
               title: const Text('Allumer sans Wi‑Fi'),
-              subtitle: Text(HorsWifi.instance.pret
+              subtitle: Text(HorsWifi.instance.pretSur
                   ? 'Prêt : la TV répond même sans Wi‑Fi.'
                   : 'Infrarouge, Bluetooth ou réveil par le réseau.'),
               trailing: const Icon(Icons.chevron_right),

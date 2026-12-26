@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.annotation.TargetApi
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHidDevice
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings
@@ -58,8 +59,11 @@ class HorsWifi(private val activity: Activity, messenger: BinaryMessenger) {
                 )
                 "infrarouge" -> emettre(call.arguments as? String ?: "", result)
                 "associer" -> demander(result)
-                "appareils" -> result.success(if (autorise()) bluetooth?.associes() ?: emptyList<Any>() else emptyList<Any>())
-                "connecter" -> protege(result) { bluetooth?.connecter(call.arguments as String, it) ?: it(false) }
+                "jumeler" -> protege(result) {
+                    bluetooth?.jumeler(call.arguments as String)
+                    it(bluetooth != null)
+                }
+                "arreterRecherche" -> protege(result) { bluetooth?.arreterRecherche(); it(true) }
                 "bluetooth" -> protege(result) {
                     val adresse = call.argument<String>("adresse") ?: ""
                     val page = call.argument<Int>("page") ?: 0
@@ -120,11 +124,19 @@ class HorsWifi(private val activity: Activity, messenger: BinaryMessenger) {
 
     private fun permissions(): Array<String> =
         if (Build.VERSION.SDK_INT >= 31) {
-            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
-        } else emptyArray()
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        } else {
+            // Avant Android 12, chercher des appareils Bluetooth demande la position.
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
 
-    private fun autorise() = Build.VERSION.SDK_INT < 31 ||
-        permissions().all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    private fun accorde(p: String) = activity.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    /** Pour commander une TV déjà associée. */
+    private fun autorise() = Build.VERSION.SDK_INT < 31 || accorde(Manifest.permission.BLUETOOTH_CONNECT)
+
+    /** Pour chercher la TV. */
+    private fun rechercheAutorisee() = permissions().all { accorde(it) }
 
     private fun demander(result: MethodChannel.Result) {
         if (bluetooth == null) {
@@ -133,12 +145,12 @@ class HorsWifi(private val activity: Activity, messenger: BinaryMessenger) {
         }
         attente?.success("annule")
         attente = result
-        if (autorise()) rendreVisible() else activity.requestPermissions(permissions(), DEMANDE)
+        if (rechercheAutorisee()) chercher() else activity.requestPermissions(permissions(), DEMANDE)
     }
 
     fun permissionRepondue() {
         if (attente == null) return
-        if (autorise()) rendreVisible() else repondre("refuse")
+        if (rechercheAutorisee()) chercher() else repondre("refuse")
     }
 
     private fun repondre(etat: String) {
@@ -147,15 +159,24 @@ class HorsWifi(private val activity: Activity, messenger: BinaryMessenger) {
         r?.success(etat)
     }
 
-    /** Le téléphone devient visible deux minutes ; Android allume le Bluetooth si besoin. */
-    private fun rendreVisible() {
+    /**
+     * C'est le téléphone qui cherche la TV : dans sa propre recherche, une Google TV
+     * n'affiche que les claviers et télécommandes, jamais un téléphone.
+     */
+    private fun chercher() {
+        val r = radio
+        val b = bluetooth
+        if (r == null || b == null) {
+            repondre("absent")
+            return
+        }
         try {
-            activity.startActivity(
-                Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
-                    .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120)
-            )
-            bluetooth?.attendreAssociation()
-            repondre("visible")
+            if (!r.isEnabled) {
+                activity.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                repondre("eteint")
+                return
+            }
+            repondre(if (b.chercher()) "recherche" else "erreur")
         } catch (e: RuntimeException) {
             repondre("erreur")
         }
@@ -202,8 +223,10 @@ class TelecommandeBluetooth(
     private var connecte: BluetoothDevice? = null
     private var cible: String? = null
     private val file = ArrayDeque<Appui>()
-    private val attentes = ArrayList<(Boolean) -> Unit>()
-    private var association = false
+
+    /** TV en cours d'association, et tentatives de liaison restantes. */
+    private var aJumeler: String? = null
+    private var essais = 0
     private var ferme = false
 
     private val rappel = object : BluetoothHidDevice.Callback() {
@@ -211,7 +234,9 @@ class TelecommandeBluetooth(
             principal.post {
                 inscrit = registered
                 demande = false
-                if (registered) joindre() else connecte = null
+                if (!registered) connecte = null
+                else if (aJumeler != null) lierOuJoindre()
+                else joindre()
             }
         }
 
@@ -244,20 +269,111 @@ class TelecommandeBluetooth(
         }
     }
 
-    /** Dès que la TV a fini l'association, on ouvre la liaison. */
-    private val associations = object : BroadcastReceiver() {
+    /** Appareils trouvés, et suite de l'association. */
+    private val ecouteur = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (!association) return
-            val etat = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
+            if (intent.action == BluetoothAdapter.ACTION_DISCOVERY_FINISHED) {
+                prevenir("finRecherche", "", "")
+                return
+            }
             @Suppress("DEPRECATION")
             val appareil = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
-            if (etat == BluetoothDevice.BOND_BONDED) {
-                cible = appareil.address
-                principal.postDelayed({ if (connecte == null) joindre() }, 1500)
+            when (intent.action) {
+                BluetoothDevice.ACTION_FOUND, BluetoothDevice.ACTION_NAME_CHANGED -> signaler(appareil)
+                BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                    if (appareil.address != aJumeler) return
+                    when (intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)) {
+                        // La TV lit d'abord ce que sait faire le téléphone.
+                        BluetoothDevice.BOND_BONDED -> principal.postDelayed({ tenter() }, 1500)
+                        BluetoothDevice.BOND_NONE -> echouer("refus")
+                    }
+                }
             }
         }
     }
-    private var ecouteAssociations = false
+    private var ecouteActive = false
+
+    private fun ecouter() {
+        if (ecouteActive) return
+        ecouteActive = true
+        val filtre = IntentFilter(BluetoothDevice.ACTION_FOUND).apply {
+            addAction(BluetoothDevice.ACTION_NAME_CHANGED)
+            addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+        }
+        contexte.registerReceiver(ecouteur, filtre)
+    }
+
+    private fun signaler(d: BluetoothDevice) {
+        // Une télécommande passe par le Bluetooth classique, pas par le « basse énergie » seul.
+        if (d.type == BluetoothDevice.DEVICE_TYPE_LE) return
+        val nom = d.name ?: return
+        val famille = d.bluetoothClass?.majorDeviceClass
+        val tele = famille == BluetoothClass.Device.Major.AUDIO_VIDEO ||
+            Regex("tv|bravia|smart|android|box|chromecast|stick", RegexOption.IGNORE_CASE).containsMatchIn(nom)
+        prevenir(if (tele) "tv" else "autre", nom, d.address)
+    }
+
+    fun chercher(): Boolean {
+        ecouter()
+        aJumeler = null
+        radio.bondedDevices.orEmpty().forEach { signaler(it) }
+        // L'inscription se prépare pendant la recherche : la TV doit voir une télécommande dès l'association.
+        assurer()
+        radio.cancelDiscovery()
+        return radio.startDiscovery()
+    }
+
+    fun arreterRecherche() {
+        radio.cancelDiscovery()
+    }
+
+    fun jumeler(adresse: String) {
+        ecouter()
+        radio.cancelDiscovery()
+        aJumeler = adresse
+        cible = adresse
+        essais = 4
+        if (inscrit) lierOuJoindre() else {
+            assurer()
+            principal.postDelayed({ if (aJumeler == adresse && !inscrit) echouer("service") }, 8000)
+        }
+    }
+
+    private fun lierOuJoindre() {
+        val adresse = aJumeler ?: return
+        try {
+            val d = radio.getRemoteDevice(adresse)
+            if (d.bondState == BluetoothDevice.BOND_BONDED) tenter()
+            else if (d.bondState == BluetoothDevice.BOND_NONE && !d.createBond()) echouer("refus")
+        } catch (e: RuntimeException) {
+            echouer("refus")
+        }
+    }
+
+    /** Ouvre la liaison des touches ; la TV refuse parfois les premières secondes. */
+    private fun tenter() {
+        val adresse = aJumeler ?: return
+        connecte?.let {
+            if (it.address == adresse) {
+                aJumeler = null
+                prevenir("connecte", nomDe(it), adresse)
+                return
+            }
+        }
+        if (essais-- <= 0) {
+            echouer("liaison")
+            return
+        }
+        joindre()
+        principal.postDelayed({ if (aJumeler == adresse) tenter() }, 4000)
+    }
+
+    private fun echouer(raison: String) {
+        val adresse = aJumeler ?: return
+        aJumeler = null
+        prevenir("echec", raison, adresse)
+    }
 
     /** Met en place le service et l'inscription, si ce n'est pas déjà fait. */
     private fun assurer() {
@@ -293,10 +409,9 @@ class TelecommandeBluetooth(
     private fun change(device: BluetoothDevice, state: Int) {
         if (state == BluetoothProfile.STATE_CONNECTED) {
             // Un autre appareil (ordinateur, voiture…) n'est jamais pris pour la TV.
-            if (!association && device.address != cible) return
+            if (device.address != cible) return
             connecte = device
-            cible = device.address
-            association = false
+            aJumeler = null
             prevenir("connecte", nomDe(device), device.address)
             // La TV met un instant à ouvrir le canal des touches.
             principal.postDelayed({ if (connecte != null) finir(true) }, 300)
@@ -312,11 +427,8 @@ class TelecommandeBluetooth(
         d.address
     }
 
-    /** Répond à tout ce qui attendait la liaison et envoie les appuis en file. */
+    /** Envoie les appuis qui attendaient la liaison. */
     private fun finir(ok: Boolean) {
-        val liaisons = attentes.toList()
-        attentes.clear()
-        liaisons.forEach { it(ok) }
         while (file.isNotEmpty()) {
             val a = file.removeFirst()
             a.fin(ok && presser(a.page, a.usage))
@@ -361,48 +473,18 @@ class TelecommandeBluetooth(
         principal.postDelayed({ if (file.remove(a)) a.fin(false) }, 8000)
     }
 
-    fun connecter(adresse: String, fin: (Boolean) -> Unit) {
-        if (!radio.isEnabled) {
-            fin(false)
-            return
-        }
-        if (connecte?.address == adresse) {
-            fin(true)
-            return
-        }
-        attentes += fin
-        ouvrir(adresse)
-        principal.postDelayed({ if (attentes.remove(fin)) fin(false) }, 10_000)
-    }
-
     private fun ouvrir(adresse: String) {
-        association = false
+        aJumeler = null
         cible = adresse
         if (inscrit) joindre() else assurer()
     }
 
-    fun attendreAssociation() {
-        association = true
-        cible = null
-        if (!ecouteAssociations) {
-            ecouteAssociations = true
-            contexte.registerReceiver(associations, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED))
-        }
-        // Le Bluetooth vient peut-être d'être allumé : on réessaie quelques fois.
-        for (delai in longArrayOf(0, 3000, 8000, 15_000)) {
-            principal.postDelayed({ if (association && radio.isEnabled) assurer() }, delai)
-        }
-    }
-
-    fun associes(): List<Map<String, String>> =
-        radio.bondedDevices.orEmpty().map { mapOf("nom" to nomDe(it), "adresse" to it.address) }
-
     fun fermer() {
         ferme = true
         principal.removeCallbacksAndMessages(null)
-        if (ecouteAssociations) {
-            ecouteAssociations = false
-            contexte.unregisterReceiver(associations)
+        if (ecouteActive) {
+            ecouteActive = false
+            contexte.unregisterReceiver(ecouteur)
         }
         val s = service ?: return
         service = null
