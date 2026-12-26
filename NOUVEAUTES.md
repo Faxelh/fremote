@@ -5,6 +5,7 @@ Fremote 2.2.0
 - 192 marques de TV, dont Nasco, Smart Technology, Syinix, Infinix, Itel et Skyworth. Code inconnu : Fremote essaie tous les codes connus jusqu'à trouver le bon
 - Fremote choisit la voie tout seul : Wi‑Fi, sinon infrarouge, sinon Bluetooth. Le volume, les chaînes et la navigation suivent aussi
 - Réveil par le réseau pour les TV qui y restent en veille (iPhone et Android)
+- iPhone : SideStore voit chaque nouvelle version, et le bouton Installer lance la mise à jour directement
 - iPhone : message clair quand la TV a coupé son Wi‑Fi
 
 Fremote 2.1.0

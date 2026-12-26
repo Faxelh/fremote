@@ -173,6 +173,20 @@ class Updater extends ChangeNotifier {
     }
   }
 
+  /// iPhone : SideStore (ou AltStore) télécharge et installe cette version tout de suite.
+  Future<bool> installerIphone(AvailableVersion v) async {
+    final lien = Uri.encodeComponent(v.url);
+    for (final scheme in ['sidestore', 'altstore']) {
+      try {
+        if (await launchUrl(Uri.parse('$scheme://install?url=$lien'),
+            mode: LaunchMode.externalApplication)) {
+          return true;
+        }
+      } catch (_) {}
+    }
+    return false;
+  }
+
   /// iPhone : ouvre SideStore / AltStore sur la source Fremote
   /// (les mises à jour s'y font ensuite toutes seules).
   Future<bool> openInSideStore() async {

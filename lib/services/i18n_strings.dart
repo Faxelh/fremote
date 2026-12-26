@@ -2,6 +2,7 @@
 
 const translations = <String, Map<String, String>>{
   'en': {
+    'Installer ouvre SideStore ou AltStore, qui fait le reste. Sinon, télécharge l\'IPA et installe-la avec Sideloadly.': 'Install opens SideStore or AltStore, which does the rest. Otherwise, download the IPA and install it with Sideloadly.',
     'Code à trouver ensemble : Fremote les essaie tous': 'Code to find together: Fremote tries them all',
     'Nos applications': 'Our apps',
     'Télécharger': 'Download',
@@ -504,6 +505,7 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ You have the latest version.',
   },
   'es': {
+    'Installer ouvre SideStore ou AltStore, qui fait le reste. Sinon, télécharge l\'IPA et installe-la avec Sideloadly.': 'Instalar abre SideStore o AltStore, que hace el resto. Si no, descarga el IPA e instálalo con Sideloadly.',
     'Code à trouver ensemble : Fremote les essaie tous': 'Código por encontrar juntos: Fremote los prueba todos',
     'Nos applications': 'Nuestras aplicaciones',
     'Télécharger': 'Descargar',
@@ -1006,6 +1008,7 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ Tienes la última versión.',
   },
   'ru': {
+    'Installer ouvre SideStore ou AltStore, qui fait le reste. Sinon, télécharge l\'IPA et installe-la avec Sideloadly.': '«Установить» откроет SideStore или AltStore, остальное произойдёт само. Иначе скачайте IPA и установите через Sideloadly.',
     'Code à trouver ensemble : Fremote les essaie tous': 'Код нужно подобрать: Fremote попробует все',
     'Nos applications': 'Наши приложения',
     'Télécharger': 'Скачать',
@@ -1508,6 +1511,7 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ У вас последняя версия.',
   },
   'de': {
+    'Installer ouvre SideStore ou AltStore, qui fait le reste. Sinon, télécharge l\'IPA et installe-la avec Sideloadly.': 'Installieren öffnet SideStore oder AltStore, das erledigt den Rest. Sonst lade die IPA und installiere sie mit Sideloadly.',
     'Code à trouver ensemble : Fremote les essaie tous': 'Code gemeinsam finden: Fremote probiert alle',
     'Nos applications': 'Unsere Apps',
     'Télécharger': 'Herunterladen',

@@ -57,7 +57,7 @@ class _UpdateDialog extends StatelessWidget {
               if (Platform.isIOS) ...[
                 const SizedBox(height: 12),
                 const Text(
-                  'Avec SideStore ou AltStore, la mise à jour s\'installe directement. '
+                  'Installer ouvre SideStore ou AltStore, qui fait le reste. '
                   'Sinon, télécharge l\'IPA et installe-la avec Sideloadly.',
                   style: TextStyle(fontSize: 12),
                 ),
@@ -86,13 +86,13 @@ class _UpdateDialog extends StatelessWidget {
                   ),
                   FilledButton(
                     onPressed: () async {
-                      final ok = await updater.openInSideStore();
+                      final ok = await updater.installerIphone(version);
                       if (!ok && context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                             content: Text('SideStore / AltStore introuvable : télécharge l\'IPA.')));
                       }
                     },
-                    child: const Text('SideStore'),
+                    child: const Text('Installer'),
                   ),
                 ] else
                   FilledButton(
