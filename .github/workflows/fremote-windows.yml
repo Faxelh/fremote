@@ -19,7 +19,8 @@ permissions:
 
 concurrency:
   group: fremote-windows
-  cancel-in-progress: false
+  # Une nouvelle version remplace celle qui se construit.
+  cancel-in-progress: true
 
 jobs:
   windows:
@@ -105,8 +106,12 @@ jobs:
       - name: Installer puis ouvrir Fremote pour de vrai
         if: steps.code.outputs.pret == 'oui'
         shell: pwsh
+        timeout-minutes: 5
         run: |
-          Start-Process packaging\windows\Output\Fremote-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait
+          # Pas de « -Wait » : il attendrait aussi Fremote, que l'installateur ouvre à la fin.
+          $s = Start-Process packaging\windows\Output\Fremote-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -PassThru
+          if (-not $s.WaitForExit(120000)) { throw "L'installateur ne se termine pas." }
+          Start-Sleep -Seconds 3
           $exe = "$env:LOCALAPPDATA\Programs\Fremote\fremote.exe"
           if (-not (Test-Path $exe)) { throw "Fremote n'est pas installé." }
           Get-Process fremote -ErrorAction SilentlyContinue | Stop-Process -Force
