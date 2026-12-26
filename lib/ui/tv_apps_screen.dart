@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../services/app_state.dart';
 import '../services/i18n.dart';
+import '../services/saisie_mac.dart';
 import 'i18n_text.dart';
 
 import '../services/adb_service.dart';
@@ -153,7 +154,8 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
               TextField(
                 controller: hostC,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: tr('Adresse IP')),
+                inputFormatters: [SaisieIp()],
+              decoration: InputDecoration(labelText: tr('Adresse IP')),
               ),
               TextField(
                 controller: portC,

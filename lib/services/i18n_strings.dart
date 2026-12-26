@@ -2,6 +2,7 @@
 
 const translations = <String, Map<String, String>>{
   'en': {
+    'Écris seulement les lettres et les chiffres : les « : » se placent tout seuls.': 'Type only the letters and digits: the “:” are added for you.',
     'Allume la TV et connecte Fremote en Wi‑Fi : c\'est comme ça qu\'il voit la TV réagir.': 'Turn on the TV and connect Fremote over Wi‑Fi: that is how it sees the TV react.',
     'La TV répond déjà sur le réseau : le bouton Allumer passe par le Wi‑Fi. Pour ce test, éteins la TV et attends une minute.': 'The TV already responds on the network: the power button uses Wi‑Fi. For this test, turn the TV off and wait a minute.',
     'La TV s\'est réveillée par le réseau.': 'The TV woke up over the network.',
@@ -534,6 +535,7 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ You have the latest version.',
   },
   'es': {
+    'Écris seulement les lettres et les chiffres : les « : » se placent tout seuls.': 'Escribe solo letras y números: los «:» se ponen solos.',
     'Allume la TV et connecte Fremote en Wi‑Fi : c\'est comme ça qu\'il voit la TV réagir.': 'Enciende la TV y conecta Fremote por Wi‑Fi: así ve reaccionar la TV.',
     'La TV répond déjà sur le réseau : le bouton Allumer passe par le Wi‑Fi. Pour ce test, éteins la TV et attends une minute.': 'La TV ya responde en la red: el botón de encendido usa el Wi‑Fi. Para esta prueba, apaga la TV y espera un minuto.',
     'La TV s\'est réveillée par le réseau.': 'La TV se ha despertado por la red.',
@@ -1066,6 +1068,7 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ Tienes la última versión.',
   },
   'ru': {
+    'Écris seulement les lettres et les chiffres : les « : » se placent tout seuls.': 'Вводите только буквы и цифры: двоеточия ставятся сами.',
     'Allume la TV et connecte Fremote en Wi‑Fi : c\'est comme ça qu\'il voit la TV réagir.': 'Включите ТВ и подключите Fremote по Wi‑Fi: так он видит реакцию ТВ.',
     'La TV répond déjà sur le réseau : le bouton Allumer passe par le Wi‑Fi. Pour ce test, éteins la TV et attends une minute.': 'ТВ уже отвечает в сети: кнопка питания работает по Wi‑Fi. Для проверки выключите ТВ и подождите минуту.',
     'La TV s\'est réveillée par le réseau.': 'ТВ включился по сети.',
@@ -1598,6 +1601,7 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ У вас последняя версия.',
   },
   'de': {
+    'Écris seulement les lettres et les chiffres : les « : » se placent tout seuls.': 'Tippe nur Buchstaben und Ziffern: Die „:“ werden automatisch gesetzt.',
     'Allume la TV et connecte Fremote en Wi‑Fi : c\'est comme ça qu\'il voit la TV réagir.': 'Schalte den TV ein und verbinde Fremote per WLAN: So sieht es, wie der TV reagiert.',
     'La TV répond déjà sur le réseau : le bouton Allumer passe par le Wi‑Fi. Pour ce test, éteins la TV et attends une minute.': 'Der TV antwortet bereits im Netzwerk: Die Einschalttaste nutzt WLAN. Schalte den TV für diesen Test aus und warte eine Minute.',
     'La TV s\'est réveillée par le réseau.': 'Der TV wurde über das Netzwerk geweckt.',

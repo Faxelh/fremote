@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../services/app_state.dart';
 import '../services/discovery.dart';
 import '../services/models.dart';
+import '../services/saisie_mac.dart';
 import 'pairing_dialog.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
@@ -61,6 +62,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
               controller: ip,
               autofocus: true,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [SaisieIp()],
               decoration: InputDecoration(labelText: tr('Adresse IP (ex. 192.168.1.25)')),
             ),
             const SizedBox(height: 8),

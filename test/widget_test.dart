@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fremote/protocol/adb.dart';
 import 'package:fremote/protocol/der.dart';
@@ -13,6 +14,7 @@ import 'package:fremote/protocol/keycodes.dart';
 import 'package:fremote/services/hors_wifi.dart';
 import 'package:fremote/services/nos_applis.dart';
 import 'package:fremote/services/recherche_ir.dart';
+import 'package:fremote/services/saisie_mac.dart';
 import 'package:pointycastle/export.dart';
 
 /// Une TV d'essai qui ne réagit qu'à ses propres codes, avec un peu de retard.
@@ -99,6 +101,44 @@ void main() {
     ];
     expect(NosApplis.derniere(v, '.exe'), ('2', 'w'));
     expect(NosApplis.derniere(v, '.apk'), isNull);
+  });
+
+  test('adresse MAC : les « : » se placent seuls', () {
+    final f = SaisieMac();
+    TextEditingValue v(String t, [int? c]) =>
+        TextEditingValue(text: t, selection: TextSelection.collapsed(offset: c ?? t.length));
+    var champ = v('');
+    for (final c in '7c013ea4caa2ff'.split('')) {
+      final i = champ.selection.end;
+      champ = f.formatEditUpdate(
+          champ, v(champ.text.substring(0, i) + c + champ.text.substring(i), i + 1));
+    }
+    expect(champ.text, '7C:01:3E:A4:CA:A2');
+    expect(f.formatEditUpdate(v('7'), v('7c')).text, '7C:');
+    // Tout s'efface en appuyant sur la même touche.
+    champ = v('7C:01:');
+    for (var i = 0; i < 10 && champ.text.isNotEmpty; i++) {
+      final e = champ.selection.end;
+      champ = f.formatEditUpdate(champ, v(champ.text.substring(0, e - 1) + champ.text.substring(e), e - 1));
+    }
+    expect(champ.text, '');
+    // Correction au milieu : le curseur reste à sa place.
+    champ = f.formatEditUpdate(v('7C:01:3E', 4), v('7C:0901:3E', 5));
+    expect(champ.text, '7C:09:01:3E:');
+    // Une adresse collée, avec des tirets.
+    expect(f.formatEditUpdate(v(''), v('7c-01-3e-a4-ca-a2')).text, '7C:01:3E:A4:CA:A2');
+  });
+
+  test('adresse IP : les points se placent seuls', () {
+    final f = SaisieIp();
+    TextEditingValue v(String t) => TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+    var champ = v('');
+    for (final c in '1921681,25'.split('')) {
+      champ = f.formatEditUpdate(champ, v(champ.text + c));
+    }
+    expect(champ.text, '192.168.1.25');
+    // Effacer le point ne le fait pas revenir.
+    expect(f.formatEditUpdate(v('192.'), v('192')).text, '192');
   });
 
   test('réveil par le réseau', () {

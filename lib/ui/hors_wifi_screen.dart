@@ -8,6 +8,7 @@ import '../services/app_state.dart';
 import '../services/hors_wifi.dart';
 import '../services/i18n.dart';
 import '../services/recherche_ir.dart';
+import '../services/saisie_mac.dart';
 import 'i18n_text.dart';
 import 'palette.dart';
 
@@ -58,10 +59,15 @@ class HorsWifiScreen extends StatelessWidget {
           controller: c,
           autofocus: true,
           autocorrect: false,
+          enableSuggestions: false,
+          textCapitalization: TextCapitalization.characters,
+          inputFormatters: [SaisieMac()],
+          style: const TextStyle(fontSize: 20, letterSpacing: 1.5),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
           decoration: InputDecoration(
             hintText: 'AA:BB:CC:DD:EE:FF',
-            helperText: tr('Sur la TV : Paramètres › Système › À propos › État.'),
-            helperMaxLines: 3,
+            helperText: '${tr('Écris seulement les lettres et les chiffres : les « : » se placent tout seuls.')}\n${tr('Sur la TV : Paramètres › Système › À propos › État.')}',
+            helperMaxLines: 5,
           ),
         ),
         actions: [
