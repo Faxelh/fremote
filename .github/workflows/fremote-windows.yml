@@ -4,9 +4,10 @@ name: Fremote – Windows
 
 on:
   workflow_dispatch:
-  # Après chaque compilation iPhone + Android réussie ou non.
+  # Dès qu'un zip est déballé. (GitHub n'enchaîne pas après « Build Fremote »,
+  # que son propre robot lance.)
   workflow_run:
-    workflows: ["Build Fremote"]
+    workflows: ["Déballer le zip"]
     types: [completed]
     branches: [main]
   push:
@@ -147,7 +148,7 @@ jobs:
           set -e
           gh release create "windows-$APP_BUILD" packaging/windows/Output/Fremote-Setup.exe \
             --repo "$GITHUB_REPOSITORY" --title "Fremote Windows $APP_VERSION" --latest=false \
-            --target main --notes-file NOUVEAUTES.md
+            --target "$(git rev-parse HEAD)" --notes-file NOUVEAUTES.md
           gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName' \
             | grep -E '^windows-[0-9]+$' | sort -t- -k2 -n -r | tail -n +6 \
             | xargs -r -I{} gh release delete {} --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
