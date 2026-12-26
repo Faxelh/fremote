@@ -142,7 +142,8 @@ class HorsWifiScreen extends StatelessWidget {
                 texte: !h.aInfrarouge
                     ? 'Ce téléphone n\'a pas d\'émetteur infrarouge. Utilise le Bluetooth ci-dessous.'
                     : h.infrarougePret
-                        ? (h.marque ?? 'Télécommande trouvée par essais')
+                        ? '${tr(h.marque ?? 'Télécommande trouvée par essais')}\n'
+                            '${h.touches[TvKey.power]!.startsWith('raw') ? '' : h.touches[TvKey.power]}'
                         : 'Comme une vraie télécommande, sans aucun réseau. Toutes les marques.',
                 boutons: [
                   if (h.aInfrarouge)
@@ -315,6 +316,9 @@ class _ChoixMarqueState extends State<_ChoixMarque> {
                   itemCount: noms.length,
                   itemBuilder: (context, i) => ListTile(
                     title: Text(noms[i]),
+                    subtitle: HorsWifi.instance.aChercher.contains(noms[i])
+                        ? const Text('Code à trouver ensemble : Fremote les essaie tous')
+                        : null,
                     onTap: () => Navigator.pop(context, (noms[i] as String?, base[noms[i]]!)),
                   ),
                 ),
@@ -461,7 +465,7 @@ class _EssaiInfrarougeState extends State<_EssaiInfrarouge> {
             ),
             if (fini && !defile)
               Text(
-                widget.marque == null
+                widget.marque == null || HorsWifi.instance.aChercher.contains(widget.marque)
                     ? 'Aucun code connu ne marche ? Ta TV n\'a peut-être pas de récepteur infrarouge : essaie le Bluetooth.'
                     : 'Aucun code de cette marque ne marche ? Reviens et choisis « Ma marque n\'est pas dans la liste ».',
                 textAlign: TextAlign.center,

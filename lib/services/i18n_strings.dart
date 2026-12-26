@@ -2,6 +2,7 @@
 
 const translations = <String, Map<String, String>>{
   'en': {
+    'Code à trouver ensemble : Fremote les essaie tous': 'Code to find together: Fremote tries them all',
     'Nos applications': 'Our apps',
     'Télécharger': 'Download',
     'Page GitHub': 'GitHub page',
@@ -503,6 +504,7 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ You have the latest version.',
   },
   'es': {
+    'Code à trouver ensemble : Fremote les essaie tous': 'Código por encontrar juntos: Fremote los prueba todos',
     'Nos applications': 'Nuestras aplicaciones',
     'Télécharger': 'Descargar',
     'Page GitHub': 'Página de GitHub',
@@ -1004,6 +1006,7 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ Tienes la última versión.',
   },
   'ru': {
+    'Code à trouver ensemble : Fremote les essaie tous': 'Код нужно подобрать: Fremote попробует все',
     'Nos applications': 'Наши приложения',
     'Télécharger': 'Скачать',
     'Page GitHub': 'Страница GitHub',
@@ -1505,6 +1508,7 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ У вас последняя версия.',
   },
   'de': {
+    'Code à trouver ensemble : Fremote les essaie tous': 'Code gemeinsam finden: Fremote probiert alle',
     'Nos applications': 'Unsere Apps',
     'Télécharger': 'Herunterladen',
     'Page GitHub': 'GitHub-Seite',

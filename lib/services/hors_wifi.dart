@@ -99,15 +99,20 @@ class HorsWifi extends ChangeNotifier {
   Map<String, List<Telecommande>>? _marques;
   List<Telecommande> _toutes = const [];
 
+  /// Marques sans code publié : on y cherche parmi tous les codes connus.
+  Set<String> aChercher = const {};
+
   /// Marques connues, par ordre alphabétique.
   Future<Map<String, List<Telecommande>>> marques() async {
     final deja = _marques;
     if (deja != null) return deja;
     final base = jsonDecode(await rootBundle.loadString('assets/ir/tv.json')) as Map;
     final lues = analyser(base);
-    _marques = lues.$1;
     _toutes = lues.$2;
-    return lues.$1;
+    aChercher = {for (final m in base['chercher'] as List? ?? const []) '$m'};
+    final noms = [...lues.$1.keys, ...aChercher]
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return _marques = {for (final n in noms) n: lues.$1[n] ?? _toutes};
   }
 
   /// Toutes les télécommandes à essayer quand la marque n'est pas connue,
