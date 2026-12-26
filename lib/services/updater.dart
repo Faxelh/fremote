@@ -34,7 +34,7 @@ class Updater extends ChangeNotifier {
   /// Numéro et version injectés par le workflow GitHub (--dart-define).
   static const currentBuild = int.fromEnvironment('APP_BUILD');
   static const currentVersion =
-      String.fromEnvironment('APP_VERSION', defaultValue: '2.1.0');
+      String.fromEnvironment('APP_VERSION', defaultValue: '2.2.0');
 
   /// Auteur, affiché sous la version.
   static const auteur = 'dev Faxel Kwadio';
@@ -46,8 +46,8 @@ class Updater extends ChangeNotifier {
   double? downloadProgress;
   bool downloading = false;
 
-  String get _prefix => Platform.isIOS ? 'ios-' : 'android-';
-  String get _asset => Platform.isIOS ? '.ipa' : '.apk';
+  String get _prefix => Platform.isWindows ? 'windows-' : (Platform.isIOS ? 'ios-' : 'android-');
+  String get _asset => Platform.isWindows ? '.exe' : (Platform.isIOS ? '.ipa' : '.apk');
 
   /// Vérifie au plus une fois par jour, sauf si [force].
   Future<AvailableVersion?> check({bool force = false}) async {
@@ -112,10 +112,10 @@ class Updater extends ChangeNotifier {
     await prefs.setInt('updates.ignored', v.number);
   }
 
-  /// Android : télécharge l'APK puis ouvre l'installateur.
+  /// Android et Windows : télécharge puis lance l'installateur.
   /// Renvoie false si l'autorisation « applis inconnues » doit d'abord être donnée.
-  Future<bool> installAndroid(AvailableVersion v) async {
-    final can = await _channel.invokeMethod<bool>('canInstall') ?? true;
+  Future<bool> installer(AvailableVersion v) async {
+    final can = Platform.isWindows || (await _channel.invokeMethod<bool>('canInstall') ?? true);
     if (!can) {
       await _channel.invokeMethod<void>('openInstallSettings');
       return false;
@@ -126,11 +126,13 @@ class Updater extends ChangeNotifier {
     notifyListeners();
     final client = HttpClient();
     try {
-      final cache = await _channel.invokeMethod<String>('cacheDir') ?? Directory.systemTemp.path;
+      final cache = Platform.isWindows
+          ? '${Directory.systemTemp.path}/fremote'
+          : await _channel.invokeMethod<String>('cacheDir') ?? Directory.systemTemp.path;
       final dir = Directory('$cache/maj');
       if (dir.existsSync()) dir.deleteSync(recursive: true);
       dir.createSync(recursive: true);
-      final file = File('${dir.path}/Fremote-${v.number}.apk');
+      final file = File('${dir.path}/Fremote-${v.number}$_asset');
       final req = await client.getUrl(Uri.parse(v.url));
       req.followRedirects = true;
       req.maxRedirects = 8;
@@ -149,8 +151,15 @@ class Updater extends ChangeNotifier {
         }
       }
       await sink.close();
+      if (total > 0 && got != total) throw const HttpException('Téléchargement incomplet');
       downloadProgress = null;
       notifyListeners();
+      if (Platform.isWindows) {
+        // L'installateur remplace Fremote puis le relance.
+        await Process.start(file.path.replaceAll('/', r'\'), ['/SILENT', '/NORESTART'],
+            mode: ProcessStartMode.detached);
+        exit(0);
+      }
       await _channel.invokeMethod<bool>('installApk', {'path': file.path});
       return true;
     } catch (e) {

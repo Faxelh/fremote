@@ -8,6 +8,7 @@ import '../services/updater.dart';
 import 'devices_screen.dart';
 import 'help_screen.dart';
 import 'hors_wifi_screen.dart';
+import 'nos_applis_screen.dart';
 import '../services/hors_wifi.dart';
 import 'update_ui.dart';
 import 'i18n_text.dart';
@@ -233,7 +234,7 @@ class SettingsScreen extends StatelessWidget {
               value: app.partageAuto,
               onChanged: app.setPartageAuto,
             ),
-            SwitchListTile(
+            if (!Platform.isWindows) SwitchListTile(
               secondary: const Icon(Icons.volume_up_outlined),
               title: const Text('Boutons de volume → TV'),
               subtitle: Text(app.connection == null
@@ -267,7 +268,7 @@ class SettingsScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _pickTheme(context),
             ),
-            ListTile(
+            if (!Platform.isWindows) ListTile(
               leading: const Icon(Icons.apps_outlined),
               title: const Text('Icône de l\'app'),
               subtitle: Text(AppearanceService.instance.iconName),
@@ -335,6 +336,14 @@ class SettingsScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                   context, MaterialPageRoute<void>(builder: (_) => const UpdateScreen())),
+            ),
+            ListTile(
+              leading: const Icon(Icons.widgets_outlined),
+              title: const Text('Nos applications'),
+              subtitle: const Text('Cinevo, Fremote, Music, Nyx Downloader'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute<void>(builder: (_) => const NosApplisScreen())),
             ),
             ListTile(
               leading: const Icon(Icons.help_outline),

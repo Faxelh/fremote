@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
@@ -29,9 +30,12 @@ class _KeyboardTabState extends State<KeyboardTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 0, icon: Icon(Icons.smartphone), label: Text('Téléphone')),
-              ButtonSegment(value: 1, icon: Icon(Icons.keyboard_alt_outlined), label: Text('AZERTY')),
+            segments: [
+              ButtonSegment(
+                  value: 0,
+                  icon: Icon(Platform.isWindows ? Icons.computer : Icons.smartphone),
+                  label: Text(Platform.isWindows ? 'Ordinateur' : 'Téléphone')),
+              const ButtonSegment(value: 1, icon: Icon(Icons.keyboard_alt_outlined), label: Text('AZERTY')),
             ],
             selected: {_mode},
             onSelectionChanged: (v) => setState(() => _mode = v.first),

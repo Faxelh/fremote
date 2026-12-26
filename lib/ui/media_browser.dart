@@ -73,7 +73,7 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
   @override
   void initState() {
     super.initState();
-    _ask();
+    if (!Platform.isWindows) _ask();
   }
 
   Future<void> _ask() async {
@@ -195,6 +195,18 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
     if (t == BrowserTab.files) {
       return _FilesTab(files: _selectedFiles, onPick: () => _pickFiles(FileType.any),
           onRemove: (f) => setState(() => _selectedFiles.remove(f)));
+    }
+    if (Platform.isWindows) {
+      return _FilesTab(
+        files: _selectedFiles,
+        hint: 'Choisis des fichiers sur l\'ordinateur.',
+        onPick: () => _pickFiles(switch (t) {
+          BrowserTab.videos => FileType.video,
+          BrowserTab.images => FileType.image,
+          _ => FileType.custom,
+        }),
+        onRemove: (f) => setState(() => _selectedFiles.remove(f)),
+      );
     }
     if (t == BrowserTab.music && Platform.isIOS) {
       return _FilesTab(
@@ -460,7 +472,7 @@ class _FilesTab extends StatelessWidget {
     required this.files,
     required this.onPick,
     required this.onRemove,
-    this.hint = 'Choisis des fichiers sur le téléphone.',
+    this.hint = 'Choisis les fichiers à envoyer.',
   });
 
   final List<PlatformFile> files;

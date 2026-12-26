@@ -1,4 +1,6 @@
 Fremote 2.2.0
+- Nouveau : Fremote pour Windows. Le clavier de l'ordinateur devient la télécommande (flèches, Entrée, Échap, volume…)
+- Nos applications : Cinevo, Music et Nyx Downloader s'obtiennent depuis Fremote (Réglages)
 - Allumer la TV sans Wi‑Fi (Android) : par infrarouge si le téléphone a un émetteur, sinon en Bluetooth comme une vraie télécommande
 - 117 marques de TV. Marque absente : Fremote essaie tous les codes connus jusqu'à trouver le bon
 - Fremote choisit la voie tout seul : Wi‑Fi, sinon infrarouge, sinon Bluetooth. Le volume, les chaînes et la navigation suivent aussi

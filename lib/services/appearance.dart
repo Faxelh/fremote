@@ -43,7 +43,17 @@ class AppearanceService extends ChangeNotifier {
     0xFFFFD60A, // jaune
   ];
 
-  static List<AppFont> get fonts => Platform.isIOS
+  static List<AppFont> get fonts => Platform.isWindows
+      ? const [
+          AppFont('Système', null),
+          AppFont('Segoe UI', 'Segoe UI'),
+          AppFont('Calibri', 'Calibri'),
+          AppFont('Verdana', 'Verdana'),
+          AppFont('Trebuchet MS', 'Trebuchet MS'),
+          AppFont('Georgia', 'Georgia'),
+          AppFont('Consolas', 'Consolas'),
+        ]
+      : Platform.isIOS
       ? const [
           AppFont('Système', null),
           AppFont('Avenir Next', 'Avenir Next'),

@@ -110,7 +110,7 @@ class HorsWifiScreen extends StatelessWidget {
   Future<void> _testerReveil(BuildContext context) async {
     final ok = await HorsWifi.instance.reveiller(AppState.instance.active?.host);
     if (!context.mounted) return;
-    _dire(context, ok ? 'Réveil envoyé à la TV…' : 'Le réveil n\'est pas parti : connecte le téléphone au même réseau.');
+    _dire(context, ok ? 'Réveil envoyé à la TV…' : 'Le réveil n\'est pas parti : connecte cet appareil au même réseau.');
   }
 
   @override
@@ -124,14 +124,17 @@ class HorsWifiScreen extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           children: [
             Text(
-              Platform.isIOS
+              Platform.isWindows
+                  ? 'Un ordinateur n\'a ni infrarouge ni télécommande Bluetooth. Il peut réveiller la TV par le réseau, '
+                      'surtout si elle est branchée par câble.'
+                  : Platform.isIOS
                   ? 'L\'iPhone n\'a pas d\'infrarouge et Apple ne permet pas à une app d\'imiter une télécommande Bluetooth. '
                       'Il reste le réseau : il suffit d\'être sur le même Wi‑Fi, même sans Internet.'
                   : 'Fremote choisit tout seul : le Wi‑Fi si la TV répond, sinon l\'infrarouge, sinon le Bluetooth.',
               style: TextStyle(color: AppColors.muted(context)),
             ),
             const SizedBox(height: 16),
-            if (!Platform.isIOS) ...[
+            if (Platform.isAndroid) ...[
               _Bloc(
                 icone: Icons.settings_remote,
                 titre: 'Infrarouge',

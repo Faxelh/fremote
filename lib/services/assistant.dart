@@ -121,6 +121,15 @@ class AssistantService extends ChangeNotifier {
     'regarde', 'search for', 'search', 'find', 'watch', 'channel', 'busca', 'buscar', 'canal de', 'canal',
     'suche', 'kanal', 'найди', 'канал'];
 
+  /// Commande écrite au clavier (ordinateur).
+  Future<void> executer(String phrase) async {
+    if (phrase.trim().isEmpty) return;
+    error = null;
+    heard = phrase.trim();
+    notifyListeners();
+    await execute(phrase);
+  }
+
   Future<void> execute(String phrase) async {
     final app = AppState.instance;
     final s = _norm(phrase);

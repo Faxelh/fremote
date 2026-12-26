@@ -28,13 +28,15 @@ class CastTab extends StatelessWidget {
   static const _system = MethodChannel('fremote/update');
 
   Future<void> _mirror(BuildContext context) async {
-    if (Platform.isIOS) {
+    if (!Platform.isAndroid) {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Recopier l\'écran'),
-          content: const Text(
-              'Apple ne permet pas de recopier l\'écran de l\'iPhone vers une Google TV '
+          content: Text(Platform.isWindows
+              ? 'Ouvre Google Chrome, menu ⋮ › Caster, enregistrer et partager › Caster, choisis la TV, '
+                  'puis Sources › Caster l\'écran.'
+              : 'Apple ne permet pas de recopier l\'écran de l\'iPhone vers une Google TV '
               '(elle ne reçoit pas AirPlay). Utilise « Caster une vidéo / photo » à la place.'),
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ),

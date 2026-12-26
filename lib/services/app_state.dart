@@ -533,6 +533,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _setupQuickActions() {
+    if (Platform.isWindows) return;
     try {
       const qa = QuickActions();
       qa.initialize((type) => runAction(type));

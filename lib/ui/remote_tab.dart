@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
 import '../services/assistant.dart';
+import '../services/i18n.dart';
 import 'i18n_text.dart';
 import 'shortcuts_ui.dart';
 import 'widgets.dart';
@@ -292,7 +294,7 @@ class MicButton extends StatelessWidget {
           iconColor: on ? Colors.white : null,
           onPressed: () async {
             if (!on) showAssistantSheet(context);
-            await a.toggle();
+            if (!Platform.isWindows) await a.toggle();
           },
         );
       },
@@ -332,6 +334,18 @@ void showAssistantSheet(BuildContext context) {
                   Text(a.error!,
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                if (Platform.isWindows) ...[
+                  const SizedBox(height: 12),
+                  // Un ordinateur n'a pas toujours de micro : la commande peut s'écrire.
+                  TextField(
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.keyboard),
+                      hintText: tr('Ou écris ta commande, puis Entrée'),
+                    ),
+                    onSubmitted: a.executer,
+                  ),
+                ],
                 const SizedBox(height: 12),
                  Text(
                   'Exemples : « ouvre Netflix », « ouvre YouTube et va sur la chaîne de H5 », '

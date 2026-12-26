@@ -55,6 +55,12 @@ class HelpScreen extends StatelessWidget {
           'Les fichiers transférés arrivent dans Téléchargements › Fremote.'
     ),
     (
+      'Clavier de l\'ordinateur (Windows)',
+      'Onglet Remote ouvert : flèches pour naviguer, Entrée pour OK, Échap pour Retour, Début pour Accueil, '
+          'Espace pour lecture / pause, + et − pour le volume, M pour muet, P pour allumer, '
+          'Page haut / Page bas pour les chaînes, et les chiffres.'
+    ),
+    (
       'Volume avec les boutons du téléphone',
       'Sur Android, les boutons de volume du téléphone règlent le volume de la TV quand Fremote est ouvert '
           '(désactivable dans Réglages).'

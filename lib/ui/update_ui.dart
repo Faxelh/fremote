@@ -98,7 +98,7 @@ class _UpdateDialog extends StatelessWidget {
                   FilledButton(
                     onPressed: () async {
                       try {
-                        final started = await updater.installAndroid(version);
+                        final started = await updater.installer(version);
                         if (!started && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                               content: Text(

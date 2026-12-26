@@ -11,6 +11,7 @@ import 'package:fremote/protocol/pairing.dart';
 import 'package:fremote/protocol/proto.dart';
 import 'package:fremote/protocol/keycodes.dart';
 import 'package:fremote/services/hors_wifi.dart';
+import 'package:fremote/services/nos_applis.dart';
 import 'package:pointycastle/export.dart';
 
 void main() {
@@ -21,6 +22,15 @@ void main() {
     for (final t in [...marques.values.expand((l) => l), ...toutes]) {
       expect(t[TvKey.power], isNotNull);
     }
+  });
+
+  test('nos applications : dernier fichier pour cet appareil', () {
+    final v = [
+      {'name': 'Cinevo iPhone 3', 'assets': [{'name': 'Cinevo.ipa', 'browser_download_url': 'i'}]},
+      {'name': 'Cinevo Windows 2', 'assets': [{'name': 'Cinevo-Setup.exe', 'browser_download_url': 'w'}]},
+    ];
+    expect(NosApplis.derniere(v, '.exe'), ('2', 'w'));
+    expect(NosApplis.derniere(v, '.apk'), isNull);
   });
 
   test('réveil par le réseau', () {

@@ -2,12 +2,13 @@
 
 # Fremote 📺
 
-Télécommande **Google TV / Android TV** pour **iPhone et Android**, écrite en Flutter par Faxel Kwadio.
+Télécommande **Google TV / Android TV** pour **iPhone, Android et Windows**, écrite en Flutter par Faxel Kwadio.
 
 | Appareil | Fichier | Installation |
 |---|---|---|
 | 🍎 iPhone | `Fremote.ipa` | [Avec SideStore](#-iphone) |
 | 🤖 Android | `Fremote.apk` | [Directement sur le téléphone](#-android) |
+| 🪟 Windows 10 / 11 | `Fremote-Setup.exe` | Lancer le fichier, sans droit d'administrateur |
 
 Tous les fichiers sont dans les [**Releases**](https://github.com/Faxelh/fremote/releases). Fremote s'installe aussi depuis [Cinevo](https://github.com/Faxelh/Cinevo) et [Music](https://github.com/Faxelh/Music), dans **Réglages › Nos applications**.
 

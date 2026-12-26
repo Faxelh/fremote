@@ -205,15 +205,17 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
             'La TV affiche « Autoriser le débogage ? ». Coche « Toujours autoriser » puis choisis Autoriser.',
             textAlign: TextAlign.center,
           )
-        else if (Platform.isIOS) ...[
+        else if (!Platform.isAndroid) ...[
           const Text(
             'Pour installer des APK, transférer des fichiers et gérer les apps, Fremote utilise le débogage de la TV.',
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Sur iPhone, Apple ne permet pas l\'association par code du « Débogage sans fil ». '
-            'Il faut donc l\'ADB classique, sur le port 5555 :',
-            style: TextStyle(fontWeight: FontWeight.w600),
+          Text(
+            Platform.isWindows
+                ? 'Sur ordinateur, Fremote utilise l\'ADB classique, sur le port 5555 :'
+                : 'Sur iPhone, Apple ne permet pas l\'association par code du « Débogage sans fil ». '
+                    'Il faut donc l\'ADB classique, sur le port 5555 :',
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 10),
           const _Step(1, 'Sur la TV : Paramètres › Système › À propos, clique 7 fois sur « Build ».'),
@@ -221,10 +223,10 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
           const _Step(3,
               'Si ta TV propose « Débogage ADB réseau » ou « ADB over network », active-le : le port est alors 5555.'),
           const _Step(4,
-              'Sinon, ouvre Fremote sur un téléphone Android, connecte-toi à la TV, puis utilise « Activer l\'ADB classique » : l\'iPhone pourra se connecter ensuite.'),
+              'Sinon, ouvre Fremote sur un téléphone Android, connecte-toi à la TV, puis utilise « Activer l\'ADB classique ». Cet appareil pourra se connecter ensuite.'),
           const SizedBox(height: 8),
           const Text(
-            'Le port est forcé à 5555 sur iPhone.',
+            'Ici, le port est toujours 5555.',
             style: TextStyle(fontSize: 12),
           ),
         ] else ...[
@@ -252,13 +254,13 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        if (!Platform.isIOS)
+        if (Platform.isAndroid)
           OutlinedButton.icon(
             onPressed: connecting || waiting ? null : _pairDialog,
             icon: const Icon(Icons.qr_code_2),
             label: const Text('Associer avec un code'),
           ),
-        if (!Platform.isIOS) const SizedBox(height: 8),
+        if (Platform.isAndroid) const SizedBox(height: 8),
         FilledButton.icon(
           onPressed: connecting || waiting ? null : adb.connect,
           icon: connecting || waiting
@@ -284,7 +286,7 @@ class _TvAppsScreenState extends State<TvAppsScreen> {
                 icon: const Icon(Icons.refresh),
                 onPressed: adb.refreshApps,
               ),
-              if (!Platform.isIOS)
+              if (Platform.isAndroid)
                 PopupMenuButton<String>(
                   onSelected: (v) async {
                     if (v == 'legacy') {

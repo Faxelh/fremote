@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 
 import '../services/app_state.dart';
+import '../services/raccourcis_pc.dart';
 import 'apps_tab.dart';
 import 'keyboard_tab.dart';
 import 'cast_tab.dart';
@@ -28,13 +31,15 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final app = AppState.instance;
-  int _tab = 0;
+  // Sur ordinateur, Fremote s'ouvre sur la télécommande : le clavier la pilote.
+  int _tab = Platform.isWindows ? 1 : 0;
   bool _keyboardOpen = false;
   StreamSubscription<void>? _kbSub;
 
   @override
   void initState() {
     super.initState();
+    if (Platform.isWindows) FocusManager.instance.addEarlyKeyEventHandler(_toucheClavier);
     _kbSub = app.keyboardRequests.stream.listen((_) {
       if (mounted) setState(() => _tab = 2);
     });
@@ -48,7 +53,20 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _kbSub?.cancel();
+    if (Platform.isWindows) FocusManager.instance.removeEarlyKeyEventHandler(_toucheClavier);
     super.dispose();
+  }
+
+  /// Onglet Remote affiché : le clavier de l'ordinateur commande la TV.
+  KeyEventResult _toucheClavier(KeyEvent e) {
+    if (e is KeyUpEvent || !mounted || _tab != 1) return KeyEventResult.ignored;
+    if (ModalRoute.of(context)?.isCurrent != true) return KeyEventResult.ignored;
+    final h = HardwareKeyboard.instance;
+    if (h.isControlPressed || h.isAltPressed || h.isMetaPressed) return KeyEventResult.ignored;
+    final touche = toucheTv(e.logicalKey);
+    if (touche == null) return KeyEventResult.ignored;
+    if (e is KeyDownEvent || seRepete(touche)) app.sendKey(touche);
+    return KeyEventResult.handled;
   }
 
   Future<void> _openKeyboard() async {
