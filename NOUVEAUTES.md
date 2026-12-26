@@ -1,3 +1,10 @@
+Fremote 2.2.0
+- Allumer la TV sans Wi‑Fi (Android) : par infrarouge si le téléphone a un émetteur, sinon en Bluetooth comme une vraie télécommande
+- 117 marques de TV. Marque absente : Fremote essaie tous les codes connus jusqu'à trouver le bon
+- Fremote choisit la voie tout seul : Wi‑Fi, sinon infrarouge, sinon Bluetooth. Le volume, les chaînes et la navigation suivent aussi
+- Réveil par le réseau pour les TV qui y restent en veille (iPhone et Android)
+- iPhone : message clair quand la TV a coupé son Wi‑Fi
+
 Fremote 2.1.0
 - Partage automatique de la TV : après une minute sans action, Fremote rend la main ; il la reprend dès que tu appuies
 - Raccourcis par cible : vise « Favoris » par son nom au lieu de compter les appuis. Fremote lit ce qui est affiché et touche le bon bouton, où qu'il soit

@@ -15,6 +15,7 @@ class MainActivity : FlutterActivity() {
     private var actions: MethodChannel? = null
     private var system: MethodChannel? = null
     private var initialAction: String? = null
+    private var horsWifi: HorsWifi? = null
 
     /** Les boutons de volume du téléphone pilotent la TV (réglé depuis Fremote). */
     private var volumeKeysToTv = false
@@ -24,6 +25,8 @@ class MainActivity : FlutterActivity() {
         initialAction = actionFrom(intent)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         AdbBridge(messenger)
+        horsWifi?.fermer()
+        horsWifi = HorsWifi(this, messenger)
 
         // Raccourcis et widget d'écran d'accueil
         val ch = MethodChannel(messenger, "fremote/actions")
@@ -129,6 +132,17 @@ class MainActivity : FlutterActivity() {
     companion object {
         /** Suffixes des alias d'icône déclarés dans le manifeste. */
         val ICONS = listOf("Original", "Nuit", "Corail", "Foret", "Violet", "Minimal")
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == HorsWifi.DEMANDE) horsWifi?.permissionRepondue()
+    }
+
+    override fun onDestroy() {
+        horsWifi?.fermer()
+        horsWifi = null
+        super.onDestroy()
     }
 
     private fun isVolumeKey(code: Int) =

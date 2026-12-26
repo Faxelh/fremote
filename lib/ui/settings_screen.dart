@@ -7,6 +7,8 @@ import '../services/appearance.dart';
 import '../services/updater.dart';
 import 'devices_screen.dart';
 import 'help_screen.dart';
+import 'hors_wifi_screen.dart';
+import '../services/hors_wifi.dart';
 import 'update_ui.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
@@ -201,6 +203,16 @@ class SettingsScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                   context, MaterialPageRoute<void>(builder: (_) => const DevicesScreen())),
+            ),
+            ListTile(
+              leading: const Icon(Icons.power_settings_new),
+              title: const Text('Allumer sans Wi‑Fi'),
+              subtitle: Text(HorsWifi.instance.pret
+                  ? 'Prêt : la TV répond même sans Wi‑Fi.'
+                  : 'Infrarouge, Bluetooth ou réveil par le réseau.'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute<void>(builder: (_) => const HorsWifiScreen())),
             ),
             const Divider(),
             SwitchListTile(

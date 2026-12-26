@@ -14,6 +14,11 @@ class HelpScreen extends StatelessWidget {
           '3. Tape le code à 6 caractères affiché sur la TV. C\'est fait une seule fois.'
     ),
     (
+      'Allumer la TV sans Wi‑Fi',
+      'Réglages › Allumer sans Wi‑Fi. Téléphone Android avec infrarouge : choisis la marque de la TV et teste les codes. '
+          'Sans infrarouge : associe la TV en Bluetooth, une seule fois. iPhone : la TV doit rester sur le réseau en veille.'
+    ),
+    (
       'Le clavier ne tape rien',
       'Sélectionne d\'abord un champ de saisie sur la TV (recherche YouTube, Netflix…). Le texte du champ de la TV '
           's\'affiche en haut du clavier. Si des caractères manquent, change le mode du clavier dans Réglages.'

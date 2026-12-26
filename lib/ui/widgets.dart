@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../services/app_state.dart';
 import 'i18n_text.dart';
+import '../services/i18n.dart';
+import 'hors_wifi_screen.dart';
+import '../services/hors_wifi.dart';
 import 'palette.dart';
 
 /// Bouton rond de télécommande. Si [repeat] est vrai, maintenir le doigt
@@ -159,8 +162,21 @@ class StatusBanner extends StatelessWidget {
         action = FilledButton(onPressed: onPair, child: const Text('Appairer'));
       case ConnStatus.unreachable:
         text = app.message ?? 'TV injoignable';
-        color = scheme.errorContainer;
-        action = TextButton(onPressed: app.connect, child: const Text('Réessayer'));
+        final direct = HorsWifi.instance.pret;
+        if (!direct) color = scheme.errorContainer;
+        action = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!direct)
+              IconButton(
+                tooltip: tr('Allumer sans Wi‑Fi'),
+                icon: const Icon(Icons.power_settings_new, size: 20),
+                onPressed: () => Navigator.push(
+                    context, MaterialPageRoute<void>(builder: (_) => const HorsWifiScreen())),
+              ),
+            TextButton(onPressed: app.connect, child: const Text('Réessayer')),
+          ],
+        );
       case ConnStatus.noTv:
         text = 'Aucune TV enregistrée';
         action = FilledButton(onPressed: onAddTv, child: const Text('Ajouter'));

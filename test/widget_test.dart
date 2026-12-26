@@ -1,5 +1,6 @@
 // Tests du protocole (lancés par GitHub Actions).
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -8,9 +9,28 @@ import 'package:fremote/protocol/der.dart';
 import 'package:fremote/protocol/identity.dart';
 import 'package:fremote/protocol/pairing.dart';
 import 'package:fremote/protocol/proto.dart';
+import 'package:fremote/protocol/keycodes.dart';
+import 'package:fremote/services/hors_wifi.dart';
 import 'package:pointycastle/export.dart';
 
 void main() {
+  test('base infrarouge : chaque télécommande sait allumer la TV', () {
+    final base = jsonDecode(File('assets/ir/tv.json').readAsStringSync()) as Map;
+    final (marques, toutes) = HorsWifi.analyser(base);
+    expect(marques.length, greaterThan(100));
+    for (final t in [...marques.values.expand((l) => l), ...toutes]) {
+      expect(t[TvKey.power], isNotNull);
+    }
+  });
+
+  test('réveil par le réseau', () {
+    expect(HorsWifi.normaliserMac('aa-bb-cc-dd-ee-0f'), 'AA:BB:CC:DD:EE:0F');
+    expect(HorsWifi.normaliserMac('aabbcc'), isNull);
+    final p = HorsWifi.paquetReveil('AA:BB:CC:DD:EE:0F');
+    expect(p.length, 102);
+    expect(p.sublist(96), [0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0x0F]);
+  });
+
   test('protobuf : aller-retour', () {
     final w = ProtoWriter()
       ..int32(1, 622)

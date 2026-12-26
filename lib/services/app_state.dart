@@ -13,6 +13,7 @@ import '../protocol/identity.dart';
 import '../protocol/keycodes.dart';
 import '../protocol/pairing.dart';
 import '../protocol/remote.dart';
+import 'hors_wifi.dart';
 import 'models.dart';
 
 enum ConnStatus { noTv, idle, connecting, connected, needsPairing, unreachable }
@@ -77,6 +78,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _identity = ClientIdentity.fromJson(
           Map<String, dynamic>.from(jsonDecode(idJson) as Map));
     }
+    await HorsWifi.instance.init(_prefs, activeId);
+    HorsWifi.instance.addListener(notifyListeners);
     status = active == null ? ConnStatus.noTv : ConnStatus.idle;
     WidgetsBinding.instance.addObserver(this);
     _setupQuickActions();
@@ -90,6 +93,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _saveTvs() async {
     await _prefs.setString('tvs', jsonEncode(tvs.map((t) => t.toJson()).toList()));
     if (activeId != null) await _prefs.setString('activeTv', activeId!);
+    if (HorsWifi.instance.tv != (activeId ?? '')) HorsWifi.instance.choisirTv(activeId);
   }
 
   Future<void> _saveApps() =>
@@ -211,7 +215,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       probe.destroy();
     } catch (_) {
       status = ConnStatus.unreachable;
-      message = 'TV injoignable. Vérifie qu\'elle est allumée et sur le même Wi‑Fi.';
+      message = HorsWifi.instance.pret
+          ? 'Pas de Wi‑Fi avec la TV : la télécommande passe en direct.'
+          : 'TV injoignable. Vérifie qu\'elle est allumée et sur le même Wi‑Fi.';
       notifyListeners();
       return false;
     }
@@ -352,9 +358,54 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // ---------- Commandes ----------
 
   Future<void> sendKey(int code, {int direction = KeyDirection.short}) async {
-    if (!await connect()) return;
+    // Sans Wi‑Fi avec la TV, l'infrarouge ou le Bluetooth répond tout de suite,
+    // au lieu d'attendre une connexion qui ne viendra pas.
+    if (!connected && await HorsWifi.instance.envoyer(code, direction: direction)) {
+      _retrouverWifi(code == TvKey.power);
+      return;
+    }
+    if (!connected && code == TvKey.power && HorsWifi.instance.mac != null) {
+      await _reveiller();
+      return;
+    }
+    if (!await connect()) {
+      if (code == TvKey.power && status == ConnStatus.unreachable) {
+        message = 'La TV a coupé son Wi‑Fi en veille. Voir Réglages › Allumer sans Wi‑Fi.';
+        notifyListeners();
+      }
+      return;
+    }
     _conn?.sendKey(code, direction: direction);
     _armerInactivite();
+  }
+
+  DateTime _dernierEssai = DateTime(2000);
+
+  /// Après une touche envoyée sans Wi‑Fi, on tente de retrouver la TV sur le
+  /// réseau, sans insister : elle met un moment à démarrer.
+  void _retrouverWifi(bool allumage) {
+    if (enPause || active?.paired != true) return;
+    final maintenant = DateTime.now();
+    if (!allumage && maintenant.difference(_dernierEssai).inSeconds < 30) return;
+    _dernierEssai = maintenant;
+    _retry?.cancel();
+    _retry = Timer(Duration(seconds: allumage ? 12 : 1), () {
+      if (_foreground && !enPause && !connected) connect();
+    });
+  }
+
+  /// Réveil par le réseau. Une TV déjà allumée reçoit la touche normalement.
+  Future<void> _reveiller() async {
+    if (await connect()) {
+      _conn?.sendKey(TvKey.power);
+      _armerInactivite();
+      return;
+    }
+    if (status != ConnStatus.unreachable) return;
+    await HorsWifi.instance.reveiller(active?.host);
+    message = 'Réveil envoyé à la TV…';
+    notifyListeners();
+    _retrouverWifi(true);
   }
 
   Future<void> sendText(String text) async {
