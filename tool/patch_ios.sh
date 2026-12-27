@@ -11,6 +11,9 @@ plutil -replace NSMicrophoneUsageDescription -string "Fremote utilise le micro p
 plutil -replace NSSpeechRecognitionUsageDescription -string "Fremote reconnaît tes commandes vocales pour piloter la TV." "$PLIST"
 plutil -replace LSApplicationQueriesSchemes -json '["sidestore","altstore"]' "$PLIST"
 plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$PLIST"
+plutil -replace NSBluetoothAlwaysUsageDescription -string "Fremote utilise le Bluetooth pour commander ta TV comme sa télécommande, même sans Wi-Fi." "$PLIST"
+# La TV reste liée quand l'app passe à l'arrière-plan : le bouton Marche répond tout de suite au retour.
+plutil -replace UIBackgroundModes -json '["bluetooth-peripheral"]' "$PLIST"
 plutil -lint "$PLIST"
 # Icônes alternatives : Xcode doit inclure tous les jeux « App Icon » du catalogue.
 for CFG in ios/Flutter/Release.xcconfig ios/Flutter/Debug.xcconfig; do

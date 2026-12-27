@@ -48,6 +48,16 @@ class HorsWifiScreen extends StatelessWidget {
   Future<void> _bluetooth(BuildContext context) => Navigator.push(
       context, MaterialPageRoute<void>(builder: (_) => const _RechercheBluetooth()));
 
+  Future<void> _telecommande(BuildContext context) => Navigator.push(
+      context, MaterialPageRoute<void>(builder: (_) => const _AssociationTv()));
+
+  Future<void> _ordre(BuildContext context, Future<bool> Function() ordre) async {
+    final ok = await ordre();
+    if (!ok && context.mounted) {
+      _dire(context, 'La TV n\'écoute pas encore. Rapproche-toi, garde Fremote ouvert et réessaie dans quelques secondes.');
+    }
+  }
+
   Future<void> _mac(BuildContext context) async {
     final h = HorsWifi.instance;
     final c = TextEditingController(text: h.mac ?? '');
@@ -139,12 +149,33 @@ class HorsWifiScreen extends StatelessWidget {
                   ? 'Un ordinateur n\'a ni infrarouge ni télécommande Bluetooth. Il peut réveiller la TV par le réseau, '
                       'surtout si elle est branchée par câble.'
                   : Platform.isIOS
-                  ? 'L\'iPhone n\'a pas d\'infrarouge et Apple ne permet pas à une app d\'imiter une télécommande Bluetooth. '
-                      'Il reste le réseau : il suffit d\'être sur le même Wi‑Fi, même sans Internet.'
+                  ? 'Associe Fremote une fois à la TV en Bluetooth : il l\'allume et l\'éteint ensuite sans Wi‑Fi, comme sa télécommande.'
                   : 'Fremote choisit tout seul : le Wi‑Fi si la TV répond, sinon l\'infrarouge, sinon le Bluetooth.',
               style: TextStyle(color: AppColors.muted(context)),
             ),
             const SizedBox(height: 16),
+            if (h.aBle)
+              _Bloc(
+                icone: Icons.settings_remote,
+                titre: 'Comme la télécommande de la TV',
+                pret: h.bluetoothPret && h.ble,
+                texte: h.bluetoothPret && h.ble
+                    ? (h.lie
+                        ? 'La TV écoute Fremote en ce moment.'
+                        : 'Associée. La TV se reconnecte dès que Fremote est ouvert.')
+                    : 'La TV ajoute Fremote dans ses accessoires, une seule fois. Ensuite : allumer, éteindre, volume et flèches sans Wi‑Fi.',
+                boutons: [
+                  if (!(h.bluetoothPret && h.ble))
+                    FilledButton(onPressed: () => _telecommande(context), child: const Text('Associer à la TV')),
+                  if (h.bluetoothPret && h.ble) ...[
+                    FilledButton(
+                        onPressed: () => _ordre(context, h.allumer), child: const Text('Allumer')),
+                    FilledButton.tonal(
+                        onPressed: () => _ordre(context, h.eteindre), child: const Text('Éteindre')),
+                    TextButton(onPressed: h.oublierBluetooth, child: const Text('Oublier')),
+                  ],
+                ],
+              ),
             if (Platform.isAndroid) ...[
               _Bloc(
                 icone: Icons.settings_remote,
@@ -178,19 +209,21 @@ class HorsWifiScreen extends StatelessWidget {
               ),
               _Bloc(
                 icone: Icons.bluetooth,
-                titre: 'Bluetooth',
-                pret: h.bluetoothPret,
+                titre: 'Bluetooth, autre méthode',
+                pret: h.bluetoothPret && !h.ble,
                 texte: !h.aBluetooth
                     ? 'Il faut Android 9 ou plus récent.'
-                    : h.bluetoothPret
+                    : h.bluetoothPret && !h.ble
                         ? (h.bluetoothNom ?? '')
+                        : h.aBle
+                        ? 'À essayer seulement si la TV ne trouve pas Fremote avec la première méthode.'
                         : 'La TV voit ton téléphone comme une télécommande. À associer une fois, TV allumée. '
                             'L\'allumage depuis la veille dépend du modèle de TV.',
                 boutons: [
                   if (h.aBluetooth)
-                    FilledButton(
+                    TextButton(
                         onPressed: () => _bluetooth(context), child: const Text('Chercher ma TV')),
-                  if (h.bluetoothPret)
+                  if (h.bluetoothPret && !h.ble)
                     TextButton(onPressed: h.oublierBluetooth, child: const Text('Oublier')),
                 ],
               ),
@@ -773,6 +806,125 @@ class _RechercheBluetoothState extends State<_RechercheBluetooth> {
                   onPressed: () => h.parBluetooth(TvKey.home),
                   child: const Text('Essayer : aller à l\'accueil de la TV'),
                 ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// La TV ajoute Fremote dans ses accessoires, comme sa propre télécommande.
+class _AssociationTv extends StatefulWidget {
+  const _AssociationTv();
+
+  @override
+  State<_AssociationTv> createState() => _AssociationTvState();
+}
+
+class _AssociationTvState extends State<_AssociationTv> {
+  final h = HorsWifi.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => h.associerBle());
+  }
+
+  @override
+  void dispose() {
+    // Plus tard : l'écran qui se ferme n'a pas le droit d'en redessiner un autre.
+    unawaited(Future<void>.delayed(Duration.zero, h.arreterBle));
+    super.dispose();
+  }
+
+  String? _probleme() => switch (h.associationBle) {
+        'refuse' => 'Autorise le Bluetooth pour Fremote dans les réglages du téléphone, puis réessaie.',
+        'eteint' => 'Allume le Bluetooth du téléphone, puis réessaie.',
+        'absent' || 'annonce' => 'Ce téléphone n\'arrive pas à se montrer en Bluetooth. Éteins puis rallume le Bluetooth, et réessaie.',
+        'service' => 'Ce téléphone refuse de servir de télécommande Bluetooth.',
+        'erreur' => 'Le Bluetooth n\'a pas pu s\'ouvrir. Allume-le, puis réessaie.',
+        _ => null,
+      };
+
+  Widget _etape(int n, String texte) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(radius: 14, child: Text('$n')),
+            const SizedBox(width: 12),
+            Expanded(child: Text(texte, style: const TextStyle(fontSize: 16))),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Associer à la TV')),
+      body: ListenableBuilder(
+        listenable: h,
+        builder: (context, _) {
+          final probleme = _probleme();
+          final pret = h.associationBle == 'pret';
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              if (!pret) ...[
+                _etape(1, 'Allume la TV avec sa télécommande habituelle.'),
+                _etape(2, 'Sur la TV : Paramètres › Télécommandes et accessoires › Associer un accessoire.'),
+                _etape(
+                    3,
+                    trf('Choisis « Fremote » ou « {nom} » dans la liste de la TV.', {
+                      'nom': h.nomVisible.isEmpty ? tr('le nom de ton téléphone') : h.nomVisible,
+                    })),
+                _etape(4, 'Accepte sur la TV et sur le téléphone.'),
+                const SizedBox(height: 16),
+                if (probleme == null) ...[
+                  const LinearProgressIndicator(),
+                  const SizedBox(height: 12),
+                  const Text('Fremote est visible. Garde cet écran ouvert.', textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Déjà essayé ? Supprime d\'abord l\'ancienne association dans le Bluetooth du téléphone et dans les accessoires de la TV.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.muted(context), fontSize: 13),
+                  ),
+                ] else ...[
+                  Text(probleme, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 12),
+                  FilledButton(onPressed: h.associerBle, child: const Text('Réessayer')),
+                ],
+              ] else ...[
+                const Icon(Icons.check_circle, size: 64, color: Colors.green),
+                const SizedBox(height: 12),
+                const Text(
+                  'C\'est prêt : la TV reconnaît Fremote comme une télécommande.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 20),
+                const Text('Essaie maintenant, Wi‑Fi du téléphone coupé :', textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: () => h.parBluetooth(TvKey.volumeUp),
+                  icon: const Icon(Icons.volume_up),
+                  label: const Text('Volume +'),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.tonalIcon(
+                  onPressed: h.eteindre,
+                  icon: const Icon(Icons.power_settings_new),
+                  label: const Text('Éteindre'),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: h.allumer,
+                  icon: const Icon(Icons.power_settings_new),
+                  label: const Text('Allumer'),
+                ),
+              ],
             ],
           );
         },

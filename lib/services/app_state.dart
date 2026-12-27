@@ -366,6 +366,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> sendKey(int code, {int direction = KeyDirection.short}) async {
     final h = HorsWifi.instance;
+    // Allumer et éteindre : la voie directe passe devant, comme une vraie télécommande. Le Wi‑Fi peut
+    // paraître connecté alors que la TV vient de le couper, et la touche se perdait.
+    if (code == TvKey.power && h.immediat && await h.envoyer(code, direction: direction)) {
+      if (!connected) _retrouverWifi(true);
+      return;
+    }
     // Le Wi‑Fi d'abord s'il répond : c'est la seule voie qui confirme. Sinon
     // l'infrarouge ou le Bluetooth prend la suite, sans attendre.
     if (!connected && (h.pret || h.mac != null) && !await _joindreVite()) {
@@ -628,10 +634,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _foreground = true;
+      unawaited(HorsWifi.instance.preparer());
       _armVolumeKeys();
       if (!enPause && active?.paired == true) connect();
     } else if (state == AppLifecycleState.paused) {
       _foreground = false;
+      unawaited(HorsWifi.instance.pause());
       _retry?.cancel();
       _armVolumeKeys();
       _dropConnection();

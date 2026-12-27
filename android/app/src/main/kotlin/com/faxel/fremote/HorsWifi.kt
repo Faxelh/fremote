@@ -32,6 +32,7 @@ class HorsWifi(private val activity: Activity, messenger: BinaryMessenger) {
 
     companion object {
         const val DEMANDE = 7301
+        const val DEMANDE_BLE = 7302
     }
 
     private val canal = MethodChannel(messenger, "fremote/horswifi")
@@ -47,6 +48,17 @@ class HorsWifi(private val activity: Activity, messenger: BinaryMessenger) {
             }
         } else null
 
+    /** Comme la télécommande d'origine : c'est la TV qui l'ajoute et qui se reconnecte. */
+    private val ble: TelecommandeBle? =
+        (activity.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)
+            ?.takeIf { radio != null && activity.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE) }
+            ?.let { g ->
+                TelecommandeBle(activity.applicationContext, g) { etat, detail, adresse ->
+                    canal.invokeMethod("ble", mapOf("etat" to etat, "detail" to detail, "adresse" to adresse))
+                }
+            }
+    private var attenteBle: MethodChannel.Result? = null
+
     private var bascule = false
     private var enCours = 0
     private var attente: MethodChannel.Result? = null
@@ -55,10 +67,22 @@ class HorsWifi(private val activity: Activity, messenger: BinaryMessenger) {
         canal.setMethodCallHandler { call, result ->
             when (call.method) {
                 "etat" -> result.success(
-                    mapOf("infrarouge" to aInfrarouge(), "bluetooth" to (bluetooth != null))
+                    mapOf("infrarouge" to aInfrarouge(), "bluetooth" to (bluetooth != null), "ble" to (ble != null))
                 )
                 "infrarouge" -> emettre(call.arguments as? String ?: "", result)
                 "associer" -> demander(result)
+                "bleAssocier" -> demanderBle(result)
+                "blePreparer" -> protegeBle(result) { ble?.preparer(call.arguments as String); it(true) }
+                "blePause" -> protegeBle(result) { ble?.pause(); it(true) }
+                "bleOublier" -> protegeBle(result) { ble?.oublier(); it(true) }
+                "bleTouche" -> protegeBle(result) {
+                    ble?.touche(
+                        call.argument<String>("adresse") ?: "",
+                        call.argument<Int>("page") ?: 0,
+                        call.argument<Int>("usage") ?: 0,
+                        it,
+                    ) ?: it(false)
+                }
                 "jumeler" -> protege(result) {
                     bluetooth?.jumeler(call.arguments as String)
                     it(bluetooth != null)
@@ -148,6 +172,61 @@ class HorsWifi(private val activity: Activity, messenger: BinaryMessenger) {
         if (rechercheAutorisee()) chercher() else activity.requestPermissions(permissions(), DEMANDE)
     }
 
+    // ---------- Télécommande basse énergie ----------
+
+    private fun permissionsBle() =
+        if (Build.VERSION.SDK_INT >= 31) {
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
+        } else emptyArray()
+
+    private fun protegeBle(result: MethodChannel.Result, action: ((Boolean) -> Unit) -> Unit) {
+        if (radio?.isEnabled != true || !permissionsBle().all { accorde(it) }) {
+            result.success(false)
+            return
+        }
+        try {
+            action { ok -> result.success(ok) }
+        } catch (e: SecurityException) {
+            result.success(false)
+        }
+    }
+
+    private fun demanderBle(result: MethodChannel.Result) {
+        if (ble == null) {
+            result.success("absent")
+            return
+        }
+        attenteBle?.success("annule")
+        attenteBle = result
+        if (permissionsBle().all { accorde(it) }) annoncerBle() else activity.requestPermissions(permissionsBle(), DEMANDE_BLE)
+    }
+
+    private fun annoncerBle() {
+        val r = attenteBle ?: return
+        attenteBle = null
+        try {
+            if (radio?.isEnabled != true) {
+                activity.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                r.success("eteint")
+                return
+            }
+            ble?.associer()
+            r.success("recherche")
+        } catch (e: RuntimeException) {
+            r.success("erreur")
+        }
+    }
+
+    fun permissionBleRepondue() {
+        if (attenteBle == null) return
+        if (permissionsBle().all { accorde(it) }) {
+            annoncerBle()
+        } else {
+            attenteBle?.success("refuse")
+            attenteBle = null
+        }
+    }
+
     fun permissionRepondue() {
         if (attente == null) return
         if (rechercheAutorisee()) chercher() else repondre("refuse")
@@ -185,7 +264,9 @@ class HorsWifi(private val activity: Activity, messenger: BinaryMessenger) {
     fun fermer() {
         canal.setMethodCallHandler(null)
         attente = null
+        attenteBle = null
         bluetooth?.fermer()
+        ble?.fermer()
         emission.shutdown()
     }
 }

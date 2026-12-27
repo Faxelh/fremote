@@ -30,7 +30,7 @@ Tout est gratuit, sans compte, sans publicité et sans abonnement.
 - 🔍 **Trouver la TV** toute seule sur le Wi‑Fi (mDNS Android TV + Chromecast, balayage du réseau), ou par adresse IP
 - 🔐 **Appairage** par le code à 6 caractères affiché sur la télé, une seule fois ; la reconnexion est ensuite automatique
 - 🎮 **Télécommande complète** : croix directionnelle, OK, retour, accueil, Assistant, allumage, source, réglages, volume, muet, chaînes, lecture, pavé numérique
-- ⚡ **Allumer sans Wi‑Fi** (Android) : infrarouge si le téléphone a un émetteur (192 marques, dont 37 où Fremote cherche le bon code parmi une centaine), sinon télécommande Bluetooth à associer une fois. L'allumage par Bluetooth dépend du modèle de TV. Sur iPhone et Android : réveil par le réseau pour les TV qui y restent en veille
+- ⚡ **Allumer et éteindre sans Wi‑Fi** (iPhone et Android) : la TV ajoute Fremote comme une télécommande Bluetooth, une seule fois. Sur Android, infrarouge en plus si le téléphone a un émetteur (192 marques). Le réveil depuis la veille dépend du modèle de TV. Aussi : réveil par le réseau pour les TV qui y restent
 - ⌨️ **Clavier** : ce que tu tapes sur le téléphone arrive dans le champ de la TV. Clavier du téléphone ou AZERTY intégré, au choix
 - 👆 **Pavé tactile** : glisser pour naviguer, toucher pour valider, appui long pour maintenir OK
 - 🔊 **Boutons de volume du téléphone → TV**, sur Android comme sur iPhone

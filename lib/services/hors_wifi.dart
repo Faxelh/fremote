@@ -1,4 +1,5 @@
 // Commander la TV sans Wi‑Fi : infrarouge, télécommande Bluetooth, réveil réseau.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -23,6 +24,9 @@ class HorsWifi extends ChangeNotifier {
   bool aInfrarouge = false;
   bool aBluetooth = false;
 
+  /// Peut se présenter comme la télécommande d'origine (Bluetooth basse énergie), iPhone compris.
+  bool aBle = false;
+
   /// Réglages de la TV active.
   String _tv = '';
   String get tv => _tv;
@@ -36,6 +40,16 @@ class HorsWifi extends ChangeNotifier {
   String? bluetoothAdresse;
   String? mac;
 
+  /// Vrai : la TV a ajouté Fremote comme télécommande. Faux : ancienne association.
+  bool ble = false;
+
+  /// La TV est à l'écoute en ce moment même.
+  bool lie = false;
+
+  /// Association comme télécommande : '' (rien), 'attente' (visible par la TV), 'pret', ou un échec.
+  String associationBle = '';
+  String nomVisible = '';
+
   /// Bluetooth : recherche en cours, TV trouvées (nom, adresse, sans doute une TV),
   /// adresse en cours d'association et raison du dernier échec.
   bool recherche = false;
@@ -44,8 +58,11 @@ class HorsWifi extends ChangeNotifier {
   String? echecBluetooth;
 
   bool get infrarougePret => aInfrarouge && touches.isNotEmpty;
-  bool get bluetoothPret => aBluetooth && bluetoothAdresse != null;
+  bool get bluetoothPret => (ble ? aBle : aBluetooth) && bluetoothAdresse != null;
   bool get pret => infrarougePret || bluetoothPret;
+
+  /// Une voie directe répond sans attendre, comme une vraie télécommande.
+  bool get immediat => (infrarougePret && codeSur && touches[TvKey.power] != null) || (bluetoothPret && ble && lie);
 
   /// Au moins une voie a fait ses preuves sur cette TV.
   bool get pretSur => (infrarougePret && codeSur) || bluetoothPret;
@@ -57,10 +74,22 @@ class HorsWifi extends ChangeNotifier {
       final e = await _canal.invokeMapMethod<String, dynamic>('etat');
       aInfrarouge = e?['infrarouge'] == true;
       aBluetooth = e?['bluetooth'] == true;
+      aBle = e?['ble'] == true;
     } catch (_) {
-      // iPhone : ni infrarouge, ni télécommande Bluetooth.
+      // Ordinateur : ni infrarouge, ni télécommande Bluetooth.
     }
     choisirTv(tv);
+  }
+
+  /// App à l'écran : la TV peut se reconnecter à sa télécommande, avant même le premier appui.
+  Future<void> preparer() => _ble('blePreparer', bluetoothAdresse);
+  Future<void> pause() => _ble('blePause');
+
+  Future<void> _ble(String methode, [String? adresse]) async {
+    if (!aBle || !ble || bluetoothAdresse == null) return;
+    try {
+      await _canal.invokeMethod<bool>(methode, adresse);
+    } catch (_) {}
   }
 
   /// Chaque TV garde ses réglages ; sans TV enregistrée, ils sont communs.
@@ -72,6 +101,7 @@ class HorsWifi extends ChangeNotifier {
     codeSur = false;
     bluetoothNom = null;
     bluetoothAdresse = null;
+    ble = false;
     mac = null;
     if (json != null) {
       try {
@@ -81,12 +111,14 @@ class HorsWifi extends ChangeNotifier {
         codeSur = d['sur'] == true;
         bluetoothNom = d['btNom'] as String?;
         bluetoothAdresse = d['btAdresse'] as String?;
+        ble = d['ble'] == true;
         mac = d['mac'] as String?;
       } catch (_) {
         // Réglage illisible : on repart de zéro plutôt que de bloquer l'app.
       }
     }
     notifyListeners();
+    unawaited(preparer());
   }
 
   Future<void> _enregistrer() async {
@@ -99,6 +131,7 @@ class HorsWifi extends ChangeNotifier {
         'sur': codeSur,
         'btNom': bluetoothNom,
         'btAdresse': bluetoothAdresse,
+        'ble': ble,
         'mac': mac,
       }),
     );
@@ -233,21 +266,55 @@ class HorsWifi extends ChangeNotifier {
   Future<bool> parBluetooth(int touche) async {
     final u = usage(touche);
     final adresse = bluetoothAdresse;
-    if (!aBluetooth || adresse == null || u == null) return false;
+    if (!bluetoothPret || adresse == null || u == null) return false;
+    return _usage(u.$1, u.$2);
+  }
+
+  Future<bool> _usage(int page, int usage) async {
     try {
-      return await _canal.invokeMethod<bool>(
-              'bluetooth', {'adresse': adresse, 'page': u.$1, 'usage': u.$2}) ??
+      return await _canal.invokeMethod<bool>(ble ? 'bleTouche' : 'bluetooth',
+              {'adresse': bluetoothAdresse, 'page': page, 'usage': usage}) ??
           false;
     } catch (_) {
       return false;
     }
   }
 
+  /// Deux ordres sans ambiguïté, quel que soit l'état de la TV : « réveil » et « veille ».
+  Future<bool> allumer() async => bluetoothPret && ble && await _usage(1, 0x83);
+  Future<bool> eteindre() async => bluetoothPret && ble && await _usage(1, 0x82);
+
+  /// Rend le téléphone visible pour la TV. Réponse : recherche, eteint, refuse, absent ou erreur.
+  Future<void> associerBle() async {
+    associationBle = 'attente';
+    notifyListeners();
+    String etat;
+    try {
+      etat = await _canal.invokeMethod<String>('bleAssocier') ?? 'erreur';
+    } catch (_) {
+      etat = 'erreur';
+    }
+    if (etat != 'recherche') associationBle = etat;
+    notifyListeners();
+  }
+
+  Future<void> arreterBle() async {
+    associationBle = '';
+    if (bluetoothPret && ble) return;
+    try {
+      await _canal.invokeMethod<bool>('blePause');
+    } catch (_) {}
+  }
+
   // ---------- Bluetooth ----------
 
   Future<dynamic> _evenement(MethodCall call) async {
-    if (call.method != 'bluetooth') return null;
     final d = Map<String, dynamic>.from(call.arguments as Map);
+    if (call.method == 'ble') {
+      await _evenementBle('${d['etat']}', '${d['detail']}', '${d['adresse']}');
+      return null;
+    }
+    if (call.method != 'bluetooth') return null;
     final nom = '${d['nom']}';
     final adresse = '${d['adresse']}';
     switch (d['etat']) {
@@ -272,7 +339,29 @@ class HorsWifi extends ChangeNotifier {
     return null;
   }
 
+  Future<void> _evenementBle(String etat, String detail, String adresse) async {
+    switch (etat) {
+      case 'annonce':
+        nomVisible = detail;
+      case 'connecte':
+        lie = true;
+        if (associationBle == 'attente') {
+          associationBle = 'pret';
+          ble = true;
+          bluetoothNom = detail.isEmpty ? 'TV' : detail;
+          bluetoothAdresse = adresse;
+          await _enregistrer();
+        }
+      case 'deconnecte':
+        lie = false;
+      case 'echec':
+        if (associationBle == 'attente') associationBle = detail;
+    }
+    notifyListeners();
+  }
+
   Future<void> _retenir(String nom, String adresse) async {
+    ble = false;
     bluetoothNom = nom;
     bluetoothAdresse = adresse;
     await _enregistrer();
@@ -321,6 +410,10 @@ class HorsWifi extends ChangeNotifier {
   }
 
   Future<void> oublierBluetooth() async {
+    await _ble('bleOublier');
+    ble = false;
+    lie = false;
+    associationBle = '';
     bluetoothNom = null;
     bluetoothAdresse = null;
     await _enregistrer();

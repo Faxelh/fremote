@@ -15,8 +15,7 @@ class HelpScreen extends StatelessWidget {
     ),
     (
       'Allumer la TV sans Wi‑Fi',
-      'Réglages › Allumer sans Wi‑Fi. Téléphone Android avec infrarouge : choisis la marque de la TV et teste les codes. '
-          'Sans infrarouge : associe la TV en Bluetooth, une seule fois. iPhone : la TV doit rester sur le réseau en veille.'
+      'Réglages › Allumer sans Wi‑Fi › Associer à la TV. Sur la TV, ouvre Paramètres › Télécommandes et accessoires › Associer un accessoire, puis choisis Fremote ou le nom de ton téléphone. À faire une fois ; ensuite la TV répond en Bluetooth. Selon le modèle, l\'allumage depuis la veille peut demander une à deux secondes.',
     ),
     (
       'Le clavier ne tape rien',

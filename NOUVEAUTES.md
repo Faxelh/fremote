@@ -1,3 +1,9 @@
+Fremote 2.5.0
+- Allumer et éteindre la TV sans Wi‑Fi, sur iPhone et Android : la TV ajoute Fremote comme sa propre télécommande Bluetooth (Réglages › Allumer sans Wi‑Fi › Associer à la TV)
+- Bouton Marche plus sûr : il passe par la liaison directe, même quand le Wi‑Fi paraît encore connecté
+- Volume, chaînes, flèches, Accueil et Retour suivent aussi, sans Wi‑Fi
+- Deux boutons séparés, Allumer et Éteindre
+
 Fremote 2.4.0
 - Clavier : en tapant vite, les lettres arrivaient parfois dans le désordre sur la TV. Elles partent maintenant une par une, dans l'ordre
 - Clavier : la TV n'est plus rendue à une autre télécommande pendant que tu écris

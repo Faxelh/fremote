@@ -137,6 +137,7 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == HorsWifi.DEMANDE) horsWifi?.permissionRepondue()
+        if (requestCode == HorsWifi.DEMANDE_BLE) horsWifi?.permissionBleRepondue()
     }
 
     override fun onDestroy() {
