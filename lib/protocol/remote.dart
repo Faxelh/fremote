@@ -1,5 +1,6 @@
 // Session de contrôle (port 6466) : touches, texte, volume, lancement d'apps.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'identity.dart';
@@ -82,13 +83,18 @@ class RemoteConnection {
       onDone: () => _fail(const SocketException('Connexion fermée par la TV')),
       cancelOnError: true,
     );
-    _watchdog = Timer.periodic(const Duration(seconds: 5), (_) {
+    _ouverte();
+    if (_surveillee) _watchdog = Timer.periodic(const Duration(seconds: 5), (_) {
       if (DateTime.now().difference(_lastSeen) > const Duration(seconds: 20)) {
         _fail(TimeoutException('Plus de réponse de la TV'));
       }
     });
     await _ready.future.timeout(const Duration(seconds: 8));
   }
+
+  /// La version 2 parle en premier ; la version 1 attend notre présentation.
+  void _ouverte() {}
+  bool get _surveillee => true;
 
   void _onData(List<int> data) {
     _lastSeen = DateTime.now();
@@ -286,4 +292,95 @@ class RemoteConnection {
       _ready.completeError(StateError('fermé'));
     }
   }
+}
+
+/// Version 1 du protocole (anciennes box Android TV) : messages de la forme
+/// [1, type, longueur sur 2 octets, contenu]. La box ne dit ni son volume, ni
+/// l'application ouverte, ni s'il y a un champ de texte : on écrit en touches.
+class AncienneConnexion extends RemoteConnection {
+  AncienneConnexion({required super.host, required super.identity, super.port});
+
+  static const _present = [
+    1, 0, 0, 21, 0, 0, 0, 1, 0, 0, 0, 1, 32, 3, 0, 0, 0, 0, 0, 0, 4, 116, 101, 115, 116, //
+  ];
+  final List<int> _tampon = [];
+  int _compteur = 0;
+
+  static List<int> _entier(int v) => [v >> 24 & 255, v >> 16 & 255, v >> 8 & 255, v & 255];
+
+  /// Une touche enfoncée (0) ou relâchée (1).
+  static List<int> touche(int compteur, int action, int code) =>
+      [1, 2, 0, 16, 0, 0, 0, 0, ..._entier(compteur), ..._entier(action), ..._entier(code)];
+
+  /// Ouvre un lien : Android en fait une demande « afficher ceci ».
+  static List<int> lien(String adresse) {
+    final t = utf8.encode('intent:$adresse#Intent;action=android.intent.action.VIEW;end');
+    return [1, 16, t.length >> 8 & 255, t.length & 255, ...t];
+  }
+
+  @override
+  bool get _surveillee => false;
+
+  @override
+  void _ouverte() => _ecrire(_present);
+
+  void _ecrire(List<int> octets) {
+    if (_closed) return;
+    try {
+      _socket?.add(octets);
+    } catch (e) {
+      _fail(e);
+    }
+  }
+
+  @override
+  void _onData(List<int> data) {
+    _tampon.addAll(data);
+    while (_tampon.length >= 4) {
+      if (_tampon[0] != 1) {
+        _fail(const FormatException('message inconnu'));
+        return;
+      }
+      final n = _tampon[2] << 8 | _tampon[3];
+      if (_tampon.length < 4 + n) return;
+      final type = _tampon[1];
+      _tampon.removeRange(0, 4 + n);
+      if (type == 20) {
+        _ecrire(const [1, 21, 0, 0]);
+      } else if (type == 7) {
+        // Deux autres messages suivent d'habitude ; on ne les attend pas pour toujours.
+        Timer(const Duration(milliseconds: 500), _prete);
+      } else if (type == 36 || type == 38) {
+        _prete();
+      }
+    }
+  }
+
+  void _prete() {
+    if (!_closed && !_ready.isCompleted) _ready.complete();
+  }
+
+  @override
+  void sendKey(int keyCode, {int direction = KeyDirection.short}) {
+    if (direction != KeyDirection.endLong) _ecrire(touche(_compteur++, 0, keyCode));
+    if (direction != KeyDirection.startLong) _ecrire(touche(_compteur++, 1, keyCode));
+  }
+
+  @override
+  void sendText(String text) {
+    var i = 0;
+    for (final rune in text.toLowerCase().runes) {
+      final code = TvKey.forChar(String.fromCharCode(rune));
+      if (code != null) Timer(Duration(milliseconds: 30 * i++), () => sendKey(code));
+    }
+  }
+
+  @override
+  bool get imeReady => false;
+
+  @override
+  bool get voiceSupported => false;
+
+  @override
+  void launch(String link) => _ecrire(lien(link));
 }

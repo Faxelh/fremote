@@ -1,5 +1,8 @@
 // Appairage (port 6467) : la TV affiche un code à 6 caractères hexadécimaux.
+// Les box plus anciennes parlent la version 1 : messages JSON précédés de leur
+// longueur sur 4 octets, et code à 4 caractères. La version est trouvée seule.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -46,10 +49,13 @@ Uint8List computePairingSecret({
   required BigInt serverModulus,
   required BigInt serverExponent,
   required String code,
+  int longueur = 6,
 }) {
   final c = code.trim().toUpperCase();
-  if (!RegExp(r'^[0-9A-F]{6}$').hasMatch(c)) {
-    throw PairingException('Le code doit faire 6 caractères (0-9, A-F)');
+  if (c.length != longueur || !RegExp(r'^[0-9A-F]+$').hasMatch(c)) {
+    throw PairingException(longueur == 4
+        ? 'Le code doit faire 4 caractères (0-9, A-F)'
+        : 'Le code doit faire 6 caractères (0-9, A-F)');
   }
   final b = BytesBuilder()
     ..add(bigIntToBytes(clientModulus))
@@ -62,6 +68,31 @@ Uint8List computePairingSecret({
     throw PairingException('Code incorrect, vérifie ce qui est affiché sur la TV');
   }
   return hash;
+}
+
+/// Messages de la version 1 : longueur sur 4 octets, puis du JSON.
+Uint8List trameAncienne(Map<String, Object?> message) {
+  final corps = utf8.encode(jsonEncode(message));
+  final n = corps.length;
+  return Uint8List.fromList([n >> 24 & 255, n >> 16 & 255, n >> 8 & 255, n & 255, ...corps]);
+}
+
+class DecodeurAncien {
+  final List<int> _tampon = [];
+
+  List<Map<String, dynamic>> add(List<int> morceau) {
+    _tampon.addAll(morceau);
+    final lus = <Map<String, dynamic>>[];
+    while (_tampon.length >= 4) {
+      final n = _tampon[0] << 24 | _tampon[1] << 16 | _tampon[2] << 8 | _tampon[3];
+      if (n > 65536) throw const FormatException('longueur invalide');
+      if (_tampon.length < 4 + n) break;
+      final corps = utf8.decode(_tampon.sublist(4, 4 + n), allowMalformed: true);
+      _tampon.removeRange(0, 4 + n);
+      if (n > 0) lus.add(Map<String, dynamic>.from(jsonDecode(corps) as Map));
+    }
+    return lus;
+  }
 }
 
 class PairingSession {
@@ -82,8 +113,30 @@ class PairingSession {
   final _queue = StreamController<ProtoMessage>();
   StreamIterator<ProtoMessage>? _iter;
 
-  /// Connexion + échanges jusqu'à l'affichage du code sur la TV.
+  /// Vrai si la TV parle la version 1 du protocole (anciennes box Android).
+  bool ancien = false;
+  int get longueurCode => ancien ? 4 : 6;
+  bool _jointe = false;
+  bool _comprise = false;
+
+  /// Connexion + échanges jusqu'à l'affichage du code sur la TV. Si la TV ne
+  /// comprend pas la version 2, on recommence dans l'ancienne version.
   Future<void> start() async {
+    try {
+      await _demarrer();
+    } on PairingException catch (e) {
+      if (!_jointe || _comprise) rethrow;
+      await close();
+      try {
+        await _demarrerAncien();
+      } catch (_) {
+        await close();
+        throw e;
+      }
+    }
+  }
+
+  Future<void> _demarrer() async {
     try {
       _socket = await SecureSocket.connect(
         host,
@@ -96,6 +149,7 @@ class PairingSession {
       throw PairingException(
           'Impossible de joindre la TV ($host). Vérifie qu\'elle est allumée et sur le même Wi‑Fi.');
     }
+    _jointe = true;
     _socket!.listen(
       (data) {
         try {
@@ -118,7 +172,8 @@ class PairingSession {
           ProtoWriter()
             ..string(1, 'atvremote')
             ..string(2, clientName)));
-    await _expect(_fRequestAck);
+    await _expect(_fRequestAck, attente: 8);
+    _comprise = true;
 
     final encoding = ProtoWriter()
       ..int32(1, _encodingHex)
@@ -140,6 +195,73 @@ class PairingSession {
     await _expect(_fConfigurationAck);
   }
 
+  // ---------- Version 1 ----------
+
+  StreamIterator<Map<String, dynamic>>? _anciens;
+
+  Future<void> _demarrerAncien() async {
+    // La box referme parfois son service un instant après un message inconnu.
+    for (var essai = 0; _socket == null; essai++) {
+      await Future<void>.delayed(Duration(milliseconds: 400 + 800 * essai));
+      try {
+        _socket = await SecureSocket.connect(
+          host,
+          port,
+          context: identity.securityContext(),
+          onBadCertificate: (_) => true,
+          timeout: const Duration(seconds: 6),
+        );
+      } on IOException {
+        if (essai >= 2) rethrow;
+      }
+    }
+    final decodeur = DecodeurAncien();
+    final file = StreamController<Map<String, dynamic>>();
+    _socket!.listen(
+      (data) {
+        try {
+          decodeur.add(data).forEach(file.add);
+        } catch (e) {
+          file.addError(e);
+        }
+      },
+      onError: (Object e) => file.addError(e),
+      onDone: () => file.close(),
+      cancelOnError: true,
+    );
+    _anciens = StreamIterator(file.stream);
+
+    const hexa = {'symbol_length': 4, 'type': _encodingHex};
+    await _echanger(10, {'service_name': 'androidtvremote', 'client_name': clientName}, 11);
+    await _echanger(20, {
+      'output_encodings': [hexa],
+      'input_encodings': [hexa],
+      'preferred_role': _roleInput,
+    }, 20);
+    await _echanger(30, {'encoding': hexa, 'client_role': _roleInput}, 31);
+    ancien = true;
+  }
+
+  Future<void> _echanger(int type, Map<String, Object?> contenu, int reponse) async {
+    _socket!.add(trameAncienne(
+        {'protocol_version': 1, 'payload': contenu, 'type': type, 'status': _statusOk}));
+    await _socket!.flush();
+    var ok = false;
+    try {
+      ok = await _anciens!.moveNext().timeout(const Duration(seconds: 12));
+    } on TimeoutException {
+      throw PairingException('La TV ne répond pas.');
+    } catch (e) {
+      throw PairingException('Erreur de connexion : $e');
+    }
+    if (!ok) throw PairingException('La TV a fermé la connexion.');
+    final m = _anciens!.current;
+    final status = m['status'];
+    if (status == _statusBadSecret) throw PairingException('Code refusé par la TV.');
+    if (status != _statusOk) throw PairingException('Erreur d\'appairage (statut $status).');
+    if (m['type'] != reponse) throw PairingException('Réponse inattendue de la TV.');
+  }
+
   /// Envoie le code tapé par l'utilisateur.
   Future<void> submitCode(String code) async {
     final socket = _socket;
@@ -155,7 +277,13 @@ class PairingSession {
       serverModulus: server.modulus,
       serverExponent: server.exponent,
       code: code,
+      longueur: longueurCode,
     );
+    if (ancien) {
+      await _echanger(40, {'secret': base64.encode(secret)}, 41);
+      await close();
+      return;
+    }
     await _send(ProtoWriter()..message(_fSecret, ProtoWriter()..bytes(1, secret)));
     await _expect(_fSecretAck);
     await close();
@@ -172,10 +300,10 @@ class PairingSession {
     await _socket!.flush();
   }
 
-  Future<ProtoMessage> _expect(int field) async {
+  Future<ProtoMessage> _expect(int field, {int attente = 20}) async {
     var ok = false;
     try {
-      ok = await _iter!.moveNext().timeout(const Duration(seconds: 20));
+      ok = await _iter!.moveNext().timeout(Duration(seconds: attente));
     } on TimeoutException {
       throw PairingException('La TV ne répond pas.');
     } catch (e) {

@@ -1,3 +1,8 @@
+Fremote 2.6.0
+- Box Android plus anciennes (comme la G96 Max) : Fremote reconnaît tout seul l'ancienne version de leur télécommande. Le code affiché sur la TV a alors 4 caractères au lieu de 6
+- Corrigé : « Erreur d'appairage (statut 0) »
+- Adresse IP : un point resté à la fin n'empêche plus de trouver la TV
+
 Fremote 2.5.0
 - Allumer et éteindre la TV sans Wi‑Fi, sur iPhone et Android : la TV ajoute Fremote comme sa propre télécommande Bluetooth (Réglages › Allumer sans Wi‑Fi › Associer à la TV)
 - Bouton Marche plus sûr : il passe par la liaison directe, même quand le Wi‑Fi paraît encore connecté

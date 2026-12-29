@@ -123,7 +123,9 @@ class _PairingDialogState extends State<_PairingDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Tape le code à 6 caractères affiché sur ta TV.'),
+            Text(_session?.ancien == true
+                ? 'Tape le code à 4 caractères affiché sur ta TV.'
+                : 'Tape le code à 6 caractères affiché sur ta TV.'),
             const SizedBox(height: 14),
             TextField(
               controller: _code,
@@ -135,11 +137,11 @@ class _PairingDialogState extends State<_PairingDialog> {
               style: const TextStyle(fontSize: 28, letterSpacing: 8, fontWeight: FontWeight.w600),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F]')),
-                LengthLimitingTextInputFormatter(6),
+                LengthLimitingTextInputFormatter(_session?.longueurCode ?? 6),
                 _UpperCase(),
               ],
               decoration: InputDecoration(
-                hintText: tr('A1B2C3'),
+                hintText: _session?.ancien == true ? 'A1B2' : tr('A1B2C3'),
                 errorText: _error,
                 errorMaxLines: 3,
                 border: const OutlineInputBorder(),

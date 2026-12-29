@@ -176,6 +176,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> finishPairing(TvDevice tv, PairingSession session, String code) async {
     await session.submitCode(code);
     tv.paired = true;
+    tv.ancien = session.ancien;
     _dropConnection();
     activeId = tv.id;
     status = ConnStatus.idle;
@@ -237,8 +238,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     // 2) Session sécurisée avec notre certificat
-    final c = RemoteConnection(host: tv.host, port: tv.port, identity: _identity!)
-      ..deviceName = deviceName;
+    final c = tv.ancien
+        ? AncienneConnexion(host: tv.host, port: tv.port, identity: _identity!)
+        : RemoteConnection(host: tv.host, port: tv.port, identity: _identity!);
+    c.deviceName = deviceName;
     c.onChanged = notifyListeners;
     c.onImeRequest = () => keyboardRequests.add(null);
     c.onClosed = (e) {

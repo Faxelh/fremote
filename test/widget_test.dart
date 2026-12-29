@@ -10,6 +10,7 @@ import 'package:fremote/protocol/der.dart';
 import 'package:fremote/protocol/identity.dart';
 import 'package:fremote/protocol/pairing.dart';
 import 'package:fremote/protocol/proto.dart';
+import 'package:fremote/protocol/remote.dart';
 import 'package:fremote/protocol/keycodes.dart';
 import 'package:fremote/services/hors_wifi.dart';
 import 'package:fremote/services/nos_applis.dart';
@@ -246,6 +247,89 @@ void main() {
     final pub = adbKey.publicKeyPayload('test@fremote');
     final b64 = String.fromCharCodes(pub).split(' ').first;
     expect(base64.decode(b64).length, 524);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('ancienne box (version 1) : messages exacts', () {
+    expect(AncienneConnexion.touche(0, 0, 24), [1, 2, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24]);
+    expect(AncienneConnexion.touche(257, 1, 164), [1, 2, 0, 16, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 164]);
+    final l = AncienneConnexion.lien('https://www.youtube.com');
+    expect(l.length, 4 + (l[2] << 8 | l[3]));
+    expect(utf8.decode(l.sublist(4)), 'intent:https://www.youtube.com#Intent;action=android.intent.action.VIEW;end');
+    // Des morceaux coupés n'importe où se recollent.
+    final d = DecodeurAncien();
+    final t = [...trameAncienne({'type': 11, 'status': 200}), ...trameAncienne({'type': 20, 'status': 200})];
+    expect(d.add(t.sublist(0, 3)), isEmpty);
+    expect(d.add(t.sublist(3, 9)), isEmpty);
+    expect(d.add(t.sublist(9)).map((m) => m['type']), [11, 20]);
+    expect(() => DecodeurAncien().add([255, 0, 0, 0]), throwsFormatException);
+  });
+
+  test('ancienne box : trouvée toute seule, appairée puis commandée', () async {
+    final id = generateIdentity('Fremote');
+    final cle = rsaPublicKeyFromCertDer(fromPem(id.certPem));
+    // Code affiché par la box : 2 caractères de contrôle, puis « 35 ».
+    final attendu = SHA256Digest().process(Uint8List.fromList([
+      ...bigIntToBytes(cle.modulus), 1, 0, 1, ...bigIntToBytes(cle.modulus), 1, 0, 1, 0x35, //
+    ]));
+    final code = '${attendu[0].toRadixString(16).padLeft(2, '0')}35';
+    String? secretRecu;
+
+    final appairage = await SecureServerSocket.bind(InternetAddress.loopbackIPv4, 0, id.securityContext());
+    appairage.listen((s) {
+      final recu = <int>[];
+      s.listen((data) {
+        recu.addAll(data);
+        while (recu.length >= 4) {
+          final n = recu[0] << 24 | recu[1] << 16 | recu[2] << 8 | recu[3];
+          if (n > 65536) {
+            // Un message de la version 2 : la vraie box répond par une erreur en JSON.
+            s.add(trameAncienne({'protocol_version': 1, 'status': 400}));
+            s.close();
+            return;
+          }
+          if (recu.length < 4 + n) return;
+          final m = jsonDecode(utf8.decode(recu.sublist(4, 4 + n))) as Map;
+          recu.removeRange(0, 4 + n);
+          if (m['type'] == 40) secretRecu = (m['payload'] as Map)['secret'] as String;
+          final type = const {10: 11, 20: 20, 30: 31, 40: 41}[m['type']];
+          s.add(trameAncienne({'protocol_version': 1, 'payload': <String, Object?>{}, 'type': type, 'status': 200}));
+        }
+      }, onError: (Object _) {});
+    }, onError: (Object _) {});
+
+    final session = PairingSession(host: '127.0.0.1', port: appairage.port, identity: id);
+    await session.start();
+    expect(session.ancien, isTrue);
+    expect(session.longueurCode, 4);
+    await expectLater(session.submitCode('${attendu[0] == 0 ? '01' : '00'}35'), throwsA(isA<PairingException>()));
+    await session.submitCode(code);
+    expect(secretRecu, base64.encode(attendu));
+    await appairage.close();
+
+    final touches = <int>[];
+    final commande = await SecureServerSocket.bind(InternetAddress.loopbackIPv4, 0, id.securityContext());
+    commande.listen((s) {
+      var salue = false;
+      s.listen((data) {
+        if (!salue) {
+          salue = true;
+          expect(data.sublist(0, 4), [1, 0, 0, 21]);
+          s.add([1, 7, 0, 2, 0, 0, 1, 27, 0, 1, 0, 1, 38, 0, 2, 0, 0, 1, 20, 0, 0]);
+          return;
+        }
+        touches.addAll(data);
+      }, onError: (Object _) {});
+    }, onError: (Object _) {});
+    final c = AncienneConnexion(host: '127.0.0.1', port: commande.port, identity: id);
+    await c.connect();
+    c.sendKey(24);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(touches, [
+      1, 21, 0, 0, // réponse au signe de vie
+      ...AncienneConnexion.touche(0, 0, 24), ...AncienneConnexion.touche(1, 1, 24), //
+    ]);
+    await c.close();
+    await commande.close();
   }, timeout: const Timeout(Duration(minutes: 3)));
 }
 

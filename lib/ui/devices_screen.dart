@@ -78,7 +78,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
         ],
       ),
     );
-    final host = ip.text.trim();
+    // Un point resté à la fin suffisait à rendre l'adresse introuvable.
+    final host = ip.text.trim().replaceAll(RegExp(r'^\.+|\.+$'), '');
     if (ok != true || host.isEmpty || !mounted) return;
 
     // On vérifie que la TV répond avant d'enchaîner sur l'appairage.

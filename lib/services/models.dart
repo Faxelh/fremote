@@ -5,6 +5,7 @@ class TvDevice {
     required this.host,
     this.port = 6466,
     this.paired = false,
+    this.ancien = false,
   });
 
   final String id;
@@ -13,8 +14,11 @@ class TvDevice {
   int port;
   bool paired;
 
+  /// Box qui parle l'ancienne version du protocole (trouvé à l'appairage).
+  bool ancien;
+
   Map<String, dynamic> toJson() =>
-      {'id': id, 'name': name, 'host': host, 'port': port, 'paired': paired};
+      {'id': id, 'name': name, 'host': host, 'port': port, 'paired': paired, 'ancien': ancien};
 
   static TvDevice fromJson(Map<String, dynamic> j) => TvDevice(
         id: j['id'] as String,
@@ -22,6 +26,7 @@ class TvDevice {
         host: j['host'] as String,
         port: (j['port'] as num?)?.toInt() ?? 6466,
         paired: j['paired'] as bool? ?? false,
+        ancien: j['ancien'] as bool? ?? false,
       );
 }
 
