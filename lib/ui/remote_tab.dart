@@ -13,7 +13,9 @@ import '../services/rappels.dart';
 import 'confort_screen.dart';
 import 'i18n_text.dart';
 import 'rappels_screen.dart';
+import '../services/vibre.dart';
 import 'shortcuts_ui.dart';
+import 'touchpad_tab.dart';
 import 'widgets.dart';
 import 'palette.dart';
 
@@ -28,36 +30,53 @@ class RemoteTab extends StatefulWidget {
 }
 
 class _RemoteTabState extends State<RemoteTab> {
-  int _page = 0; // 0 = télécommande, 1 = pavé numérique, 2 = plus de touches
+  int _page = 0; // 0 = télécommande, 1 = pavé tactile, 2 = chiffres
 
   @override
   Widget build(BuildContext context) {
+    final app = AppState.instance;
     return LayoutBuilder(builder: (context, c) {
       final w = math.min(c.maxWidth, 560.0);
-      final scale = (w / 400).clamp(0.8, 1.35);
+      final scale = (w / 400).clamp(0.8, 1.35).toDouble();
       return Center(
         child: SizedBox(
           width: w,
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 0, icon: Icon(Icons.settings_remote), label: Text('Touches')),
-                    ButtonSegment(value: 1, icon: Icon(Icons.dialpad), label: Text('Chiffres')),
-                    ButtonSegment(value: 2, icon: Icon(Icons.more_horiz), label: Text('Plus')),
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SegmentedButton<int>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(value: 0, icon: const Icon(Icons.gamepad_outlined), tooltip: tr('Touches')),
+                          ButtonSegment(value: 1, icon: const Icon(Icons.touch_app_outlined), tooltip: tr('Pavé tactile')),
+                          ButtonSegment(value: 2, icon: const Icon(Icons.dialpad), tooltip: tr('Chiffres')),
+                        ],
+                        selected: {_page},
+                        onSelectionChanged: (v) => setState(() => _page = v.first),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    TvButton(icon: Icons.home_rounded, size: 48, onPressed: () => app.sendKey(TvKey.home)),
+                    const SizedBox(width: 10),
+                    TvButton(
+                      icon: Icons.power_settings_new,
+                      size: 48,
+                      color: AppColors.powerBg(context),
+                      iconColor: AppColors.powerFg(context),
+                      onPressed: () => app.sendKey(TvKey.power),
+                    ),
                   ],
-                  selected: {_page},
-                  onSelectionChanged: (v) => setState(() => _page = v.first),
                 ),
               ),
-              if (_page == 0) const ShortcutsBar(),
               Expanded(
                 child: switch (_page) {
-                  0 => _RemotePad(scale: scale.toDouble(), onKeyboard: widget.onKeyboard),
-                  1 => _NumberPad(scale: scale.toDouble()),
-                  _ => _PlusPad(scale: scale.toDouble()),
+                  0 => _RemotePad(scale: scale, onKeyboard: widget.onKeyboard),
+                  1 => const TouchpadTab(),
+                  _ => _NumberPad(scale: scale),
                 },
               ),
             ],
@@ -68,6 +87,7 @@ class _RemoteTabState extends State<RemoteTab> {
   }
 }
 
+/// Toutes les touches d'une vraie télécommande sur un seul écran.
 class _RemotePad extends StatelessWidget {
   const _RemotePad({required this.scale, required this.onKeyboard});
   final double scale;
@@ -77,85 +97,181 @@ class _RemotePad extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppState.instance;
     void key(int k) => app.sendKey(k);
-    final b = 60 * scale;
-    final gap = 18 * scale;
+    final cote = 62 * scale;
+    final petit = 44 * scale;
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16 * scale, 4, 16 * scale, 24),
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TvButton(
-              icon: Icons.power_settings_new,
-              label: 'Power',
-              size: b,
-              color: AppColors.powerBg(context),
-              iconColor: AppColors.powerFg(context),
-              onPressed: () => key(TvKey.power),
-            ),
-            TvButton(icon: Icons.input, label: 'Source', size: b, onPressed: () => key(TvKey.input)),
-            TvButton(icon: Icons.settings, label: 'Réglages', size: b, onPressed: () => key(TvKey.settings)),
-            TvButton(icon: Icons.keyboard, label: 'Clavier', size: b, onPressed: onKeyboard),
-          ],
-        ),
-        SizedBox(height: gap),
-        Center(child: DPad(size: 250 * scale)),
-        SizedBox(height: gap),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            TvButton(icon: Icons.arrow_back, label: 'Retour', size: b, onPressed: () => key(TvKey.back)),
-            TvButton(icon: Icons.home_rounded, label: 'Accueil', size: b, onPressed: () => key(TvKey.home)),
-            MicButton(size: b),
-          ],
-        ),
-        SizedBox(height: gap),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            Rocker(
-              label: 'VOL',
-              scale: scale,
-              onUp: () => key(TvKey.volumeUp),
-              onDown: () => key(TvKey.volumeDown),
-            ),
-            Column(
+    /// Touche à texte, au coin de la croix.
+    Widget mot(String nom, int touche) => _Mot(nom: nom, largeur: cote, hauteur: 40 * scale, onPressed: () => key(touche));
+    Widget couleur(Color c, String nom, int touche) =>
+        _Couleur(couleur: c, nom: nom, largeur: 46 * scale, hauteur: 30 * scale, onPressed: () => key(touche));
+    Widget rond(IconData icone, String nom, int touche, {Color? encre}) => Semantics(
+          button: true,
+          label: tr(nom),
+          child: TvButton(icon: icone, size: petit, iconColor: encre, onPressed: () => key(touche)),
+        );
+    Widget colonne(List<Widget> l) =>
+        SizedBox(width: cote, child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: l));
+
+    return LayoutBuilder(builder: (context, c) {
+      final marge = 12 * scale;
+      final croix = math.min(236 * scale, c.maxWidth - 2 * marge - 2 * cote - 8);
+      return ListView(
+        padding: EdgeInsets.fromLTRB(marge, 4, marge, 24),
+        children: [
+          SizedBox(
+            height: croix,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                TvButton(icon: Icons.volume_off, label: 'Muet', size: b, onPressed: () => key(TvKey.mute)),
-                SizedBox(height: 14 * scale),
-                TvButton(icon: Icons.menu, label: 'Menu', size: b, onPressed: () => key(TvKey.menu)),
+                colonne([
+                  mot('Outils', TvKey.tools),
+                  couleur(const Color(0xFFD93A3A), 'Rouge', TvKey.red),
+                  couleur(const Color(0xFF2E9E4F), 'Vert', TvKey.green),
+                  mot('Retour', TvKey.back),
+                ]),
+                DPad(size: croix),
+                colonne([
+                  mot('Infos', TvKey.info),
+                  couleur(const Color(0xFFE3B71F), 'Jaune', TvKey.yellow),
+                  couleur(const Color(0xFF2F62D9), 'Bleu', TvKey.blue),
+                  mot('Quitter', TvKey.exit),
+                ]),
               ],
             ),
-            Rocker(
-              label: 'CH',
-              scale: scale,
-              upIcon: Icons.keyboard_arrow_up,
-              downIcon: Icons.keyboard_arrow_down,
-              onUp: () => key(TvKey.channelUp),
-              onDown: () => key(TvKey.channelDown),
+          ),
+          SizedBox(height: 18 * scale),
+          SizedBox(
+            height: 154 * scale,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                colonne([
+                  rond(Icons.play_arrow_rounded, 'Lecture', TvKey.play),
+                  rond(Icons.pause, 'Pause', TvKey.pause),
+                  rond(Icons.stop, 'Stop', TvKey.stop),
+                ]),
+                Rocker(label: 'VOL', scale: scale, onUp: () => key(TvKey.volumeUp), onDown: () => key(TvKey.volumeDown)),
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final (nom, touche) in const [('Menu', TvKey.menu), ('Muet', TvKey.mute), ('Source', TvKey.input)])
+                      _Mot(nom: nom, largeur: 74 * scale, hauteur: petit, onPressed: () => key(touche)),
+                  ],
+                ),
+                Rocker(
+                  label: 'CH',
+                  scale: scale,
+                  upIcon: Icons.keyboard_arrow_up,
+                  downIcon: Icons.keyboard_arrow_down,
+                  onUp: () => key(TvKey.channelUp),
+                  onDown: () => key(TvKey.channelDown),
+                ),
+                colonne([
+                  rond(Icons.fast_forward, 'Avance rapide', TvKey.fastForward),
+                  rond(Icons.fast_rewind, 'Retour rapide', TvKey.rewind),
+                  rond(Icons.fiber_manual_record, 'Enregistrer', TvKey.record, encre: const Color(0xFFE53935)),
+                ]),
+              ],
             ),
-          ],
-        ),
-        SizedBox(height: gap),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TvButton(icon: Icons.skip_previous, size: 50 * scale, onPressed: () => key(TvKey.previous)),
-            TvButton(icon: Icons.fast_rewind, size: 50 * scale, onPressed: () => key(TvKey.rewind)),
-            TvButton(
-              icon: Icons.play_arrow_rounded,
-              size: 62 * scale,
-              color: Theme.of(context).colorScheme.primaryContainer,
-              onPressed: () => key(TvKey.playPause),
-            ),
-            TvButton(icon: Icons.fast_forward, size: 50 * scale, onPressed: () => key(TvKey.fastForward)),
-            TvButton(icon: Icons.skip_next, size: 50 * scale, onPressed: () => key(TvKey.next)),
-          ],
-        ),
-      ],
-    );
+          ),
+          SizedBox(height: 18 * scale),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TvButton(icon: Icons.skip_previous, size: petit, onPressed: () => key(TvKey.previous)),
+              MicButton(size: 54 * scale),
+              TvButton(
+                icon: Icons.play_arrow_rounded,
+                size: 58 * scale,
+                color: Theme.of(context).colorScheme.primaryContainer,
+                onPressed: () => key(TvKey.playPause),
+              ),
+              TvButton(icon: Icons.keyboard, label: 'Clavier', size: 54 * scale, onPressed: onKeyboard),
+              TvButton(icon: Icons.skip_next, size: petit, onPressed: () => key(TvKey.next)),
+            ],
+          ),
+          SizedBox(height: 14 * scale),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final (icone, nom, touche) in const [
+                (Icons.view_list, 'Guide', TvKey.guide),
+                (Icons.list, 'Liste', TvKey.channelList),
+                (Icons.undo, 'Avant', TvKey.lastChannel),
+                (Icons.closed_caption_outlined, 'Sous-titres', TvKey.captions),
+                (Icons.settings, 'Réglages', TvKey.settings),
+              ])
+                Expanded(child: TvButton(icon: icone, label: nom, size: 50 * scale, onPressed: () => key(touche))),
+            ],
+          ),
+          SizedBox(height: 10 * scale),
+          const ShortcutsBar(),
+          const _MesChaines(),
+        ],
+      );
+    });
   }
+}
+
+class _Mot extends StatelessWidget {
+  const _Mot({required this.nom, required this.largeur, required this.hauteur, required this.onPressed});
+  final String nom;
+  final double largeur;
+  final double hauteur;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.key(context),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            Vibre.lightImpact();
+            onPressed();
+          },
+          child: SizedBox(
+            width: largeur,
+            height: hauteur,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(nom, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _Couleur extends StatelessWidget {
+  const _Couleur({required this.couleur, required this.nom, required this.largeur, required this.hauteur, required this.onPressed});
+  final Color couleur;
+  final String nom;
+  final double largeur;
+  final double hauteur;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tr(nom),
+        child: Material(
+          color: couleur,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () {
+              Vibre.lightImpact();
+              onPressed();
+            },
+            child: SizedBox(width: largeur, height: hauteur),
+          ),
+        ),
+      );
 }
 
 class DPad extends StatelessWidget {
@@ -251,10 +367,9 @@ class _NumberPad extends StatelessWidget {
   }
 }
 
-/// Touches de couleur, menus, lecture séparée et chaînes préférées.
-class _PlusPad extends StatelessWidget {
-  const _PlusPad({required this.scale});
-  final double scale;
+/// Aides rapides et chaînes préférées, sous les touches.
+class _MesChaines extends StatelessWidget {
+  const _MesChaines();
 
   Future<void> _ajouter(BuildContext context) async {
     final nom = TextEditingController();
@@ -290,64 +405,11 @@ class _PlusPad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppState.instance;
-    Widget couleur(Color c, int touche, String nom) => Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: Semantics(
-              button: true,
-              label: tr(nom),
-              child: Material(
-                color: c,
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => app.sendKey(touche),
-                  child: SizedBox(height: 44 * scale),
-                ),
-              ),
-            ),
-          ),
-        );
-    Widget rangee(List<(IconData, String, int)> touches) => Padding(
-          padding: EdgeInsets.symmetric(vertical: 9 * scale),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              for (final (icone, nom, touche) in touches)
-                TvButton(icon: icone, label: nom, size: 58 * scale, onPressed: () => app.sendKey(touche)),
-            ],
-          ),
-        );
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16 * scale, 8, 16 * scale, 24),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(children: [
-          couleur(const Color(0xFFD93A3A), TvKey.red, 'Rouge'),
-          couleur(const Color(0xFF2E9E4F), TvKey.green, 'Vert'),
-          couleur(const Color(0xFFE3B71F), TvKey.yellow, 'Jaune'),
-          couleur(const Color(0xFF2F62D9), TvKey.blue, 'Bleu'),
-        ]),
-        SizedBox(height: 8 * scale),
-        rangee(const [
-          (Icons.info_outline, 'Infos', TvKey.info),
-          (Icons.tune, 'Outils', TvKey.tools),
-          (Icons.view_list, 'Guide', TvKey.guide),
-          (Icons.logout, 'Quitter', TvKey.exit),
-        ]),
-        rangee(const [
-          (Icons.play_arrow, 'Lecture', TvKey.play),
-          (Icons.pause, 'Pause', TvKey.pause),
-          (Icons.stop, 'Stop', TvKey.stop),
-          (Icons.fiber_manual_record, 'Enregistrer', TvKey.record),
-        ]),
-        rangee(const [
-          (Icons.closed_caption_outlined, 'Sous-titres', TvKey.captions),
-          (Icons.list, 'Liste', TvKey.channelList),
-          (Icons.undo, 'Chaîne d\'avant', TvKey.lastChannel),
-          (Icons.input, 'Source', TvKey.input),
-        ]),
-        SizedBox(height: 6 * scale),
-        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
           ActionChip(
             avatar: const Icon(Icons.volume_off, size: 18),
             label: const Text('Couper la pub'),
@@ -359,7 +421,7 @@ class _PlusPad extends StatelessWidget {
             onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ConfortScreen())),
           ),
         ]),
-        SizedBox(height: 14 * scale),
+        const SizedBox(height: 14),
         const Text('Mes chaînes', style: TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         ListenableBuilder(

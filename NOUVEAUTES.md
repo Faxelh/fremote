@@ -1,3 +1,10 @@
+Fremote 2.11.0
+- La télécommande tient enfin sur un seul écran : croix entourée d'Outils, Infos, Retour et Quitter, touches de couleur, volume, chaînes, Menu, Muet, Source, lecture, pause, stop, avance, retour et enregistrement
+- En haut, tu passes de la croix au pavé tactile ou aux chiffres ; Accueil et Marche restent toujours visibles
+- Clavier, micro et diffusion sont dans la barre du haut
+- Choisir ma marque : Samsung, LG, Sony, TCL, Hisense, Roku, Fire TV, Vizio, Android TV, Xiaomi, Philips, Smart, Nasco… avec ce qu'il faut préparer sur chaque TV
+- Apps : de grandes tuiles en couleur, et dix-sept apps de plus déjà prêtes
+
 Fremote 2.10.0
 - Vote en famille : choisis de deux à six chaînes ou apps, chacun vote depuis son téléphone sans rien installer, et le gagnant s'ouvre sur la TV
 - La roue : elle tire au sort une chaîne ou une app quand personne n'est d'accord

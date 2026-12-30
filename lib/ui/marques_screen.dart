@@ -1,0 +1,177 @@
+import 'package:flutter/material.dart' hide Text;
+
+import '../protocol/autres_tv.dart';
+import '../services/app_state.dart';
+import '../services/discovery.dart';
+import 'hors_wifi_screen.dart';
+import 'i18n_text.dart';
+import 'pairing_dialog.dart';
+import 'palette.dart';
+
+/// Une marque : son nom en couleur, ce que Fremote sait en faire et ce qu'il faut préparer sur la TV.
+class _Marque {
+  const _Marque(this.nom, this.fond, this.types, this.aide, {this.encre = Colors.white});
+  final String nom;
+  final Color fond;
+  final Color encre;
+  final Set<MarqueTv> types;
+  final String aide;
+}
+
+const _google = 'Allume la TV et garde‑la sur le même Wi‑Fi que cet appareil. Un code s\'affichera sur l\'écran : tu le recopies ici.';
+const _infrarouge = 'Les modèles sous Google TV ou Android TV se trouvent ici. Les autres se pilotent en infrarouge, avec un téléphone Android qui en a un.';
+
+const _marques = [
+  _Marque('SAMSUNG', Color(0xFF1428A0), {MarqueTv.samsung},
+      'TV de 2016 ou plus récente, allumée et sur le même Wi‑Fi. Elle demandera ton accord : choisis « Autoriser » avec sa télécommande.'),
+  _Marque('LG', Color(0xFFA50034), {MarqueTv.lg},
+      'TV webOS, allumée et sur le même Wi‑Fi. Elle demandera ton accord : accepte avec sa télécommande.'),
+  _Marque('SONY', Color(0xFF111111), {MarqueTv.google}, _google),
+  _Marque('TCL', Color(0xFFE2231A), {MarqueTv.google, MarqueTv.roku}, _google),
+  _Marque('Hisense', Color(0xFF00A79D), {MarqueTv.google, MarqueTv.roku, MarqueTv.fire}, _infrarouge),
+  _Marque('Roku', Color(0xFF662D91), {MarqueTv.roku},
+      'Rien à accepter. Si elle refuse : Paramètres › Système › Paramètres système avancés › Contrôle par des applis mobiles.'),
+  _Marque('Fire TV', Color(0xFFF08A00), {MarqueTv.fire},
+      'Active d\'abord : Paramètres › Ma Fire TV › Options pour les développeurs › Débogage ADB.'),
+  _Marque('VIZIO', Color(0xFF30343B), {MarqueTv.vizio}, 'TV SmartCast, sur le même Wi‑Fi. Elle affichera un code à quatre chiffres.'),
+  _Marque('Android TV', Color(0xFF3DBB61), {MarqueTv.google}, _google),
+  _Marque('Google TV', Color(0xFF4285F4), {MarqueTv.google}, _google),
+  _Marque('Xiaomi', Color(0xFFFF6900), {MarqueTv.google, MarqueTv.fire}, _google),
+  _Marque('PHILIPS', Color(0xFF0B5ED7), {MarqueTv.google}, _infrarouge),
+  _Marque('SMART', Color(0xFF7C3AED), {MarqueTv.google}, _infrarouge),
+  _Marque('NASCO', Color(0xFFC62828), {MarqueTv.google}, _infrarouge),
+];
+
+class MarquesScreen extends StatelessWidget {
+  const MarquesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Quelle est ta TV ?')),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 2.5,
+                  children: [
+                    for (final m in _marques)
+                      Material(
+                        color: m.fond,
+                        borderRadius: BorderRadius.circular(40),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(40),
+                          onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _MarqueScreen(m))),
+                          child: Center(
+                            child: Text(m.nom, style: TextStyle(color: m.encre, fontSize: 20, fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                ListTile(
+                  leading: const Icon(Icons.settings_remote),
+                  title: const Text('Autre marque, ou TV sans Wi‑Fi'),
+                  subtitle: const Text('Infrarouge ou Bluetooth, comme la télécommande d\'origine.'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const HorsWifiScreen())),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// Ce qu'il faut préparer sur la TV, puis celles de cette marque trouvées sur le Wi‑Fi.
+class _MarqueScreen extends StatefulWidget {
+  const _MarqueScreen(this.marque);
+  final _Marque marque;
+
+  @override
+  State<_MarqueScreen> createState() => _MarqueScreenState();
+}
+
+class _MarqueScreenState extends State<_MarqueScreen> {
+  final _recherche = TvDiscovery();
+
+  @override
+  void initState() {
+    super.initState();
+    _recherche.start();
+  }
+
+  @override
+  void dispose() {
+    _recherche.stop();
+    super.dispose();
+  }
+
+  Future<void> _choisir(DiscoveredTv d) async {
+    final tv = AppState.instance.addOrUpdateTv(name: d.name, host: d.host, port: d.port, marque: d.marque);
+    final ok = await showPairingDialog(context, tv);
+    if (ok == true && mounted) Navigator.popUntil(context, (r) => r.isFirst);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.marque;
+    return Scaffold(
+      appBar: AppBar(title: Text(m.nom)),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: AppColors.card(context), borderRadius: BorderRadius.circular(20)),
+            child: Text(m.aide, style: const TextStyle(fontSize: 15)),
+          ),
+          const SizedBox(height: 16),
+          ValueListenableBuilder<List<DiscoveredTv>>(
+            valueListenable: _recherche.found,
+            builder: (context, trouvees, _) {
+              final bonnes = trouvees.where((d) => m.types.contains(d.marque)).toList();
+              return Column(
+                children: [
+                  for (final d in bonnes)
+                    ListTile(
+                      leading: const Icon(Icons.tv),
+                      title: Text(d.name),
+                      subtitle: Text('${d.host} · ${d.marque.nom}'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _choisir(d),
+                    ),
+                  if (bonnes.isEmpty)
+                    const ListTile(
+                      leading: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+                      title: Text('Recherche des TV…'),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _recherche.scanSubnet,
+            icon: const Icon(Icons.wifi_find),
+            label: const Text('Balayer le Wi‑Fi'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const HorsWifiScreen())),
+            icon: const Icon(Icons.settings_remote),
+            label: const Text('Piloter sans Wi‑Fi'),
+          ),
+        ],
+      ),
+    );
+  }
+}

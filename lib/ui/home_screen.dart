@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../services/app_state.dart';
+import '../services/assistant.dart';
 import '../services/raccourcis_pc.dart';
 import 'apps_tab.dart';
 import 'keyboard_tab.dart';
@@ -159,21 +160,26 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             actions: [
-              if (conn != null && conn.volumeMax > 0)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Row(
-                    children: [
-                      Icon(conn.muted ? Icons.volume_off : Icons.volume_up, size: 18),
-                      const SizedBox(width: 4),
-                      Text('${conn.volume}'),
-                    ],
-                  ),
-                ),
               IconButton(
                 tooltip: tr('Saisie rapide (clavier du téléphone)'),
-                icon: const Icon(Icons.edit_note),
+                icon: const Icon(Icons.keyboard_outlined),
+                visualDensity: VisualDensity.compact,
                 onPressed: _openKeyboard,
+              ),
+              IconButton(
+                tooltip: tr('Assistant'),
+                icon: const Icon(Icons.mic_none),
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  showAssistantSheet(context);
+                  if (!Platform.isWindows && !AssistantService.instance.listening) AssistantService.instance.toggle();
+                },
+              ),
+              IconButton(
+                tooltip: tr('Caster sur la TV'),
+                icon: const Icon(Icons.cast),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(() => _tab = 0),
               ),
               PopupMenuButton<String>(
                 onSelected: (v) {

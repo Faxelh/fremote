@@ -89,6 +89,8 @@ class _TvButtonState extends State<TvButton> {
         wrapped,
         const SizedBox(height: 4),
         Text(widget.label!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
       ],
     );

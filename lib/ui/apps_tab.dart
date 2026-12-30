@@ -19,12 +19,15 @@ class AppsTab extends StatelessWidget {
 
   /// Apps connues : un toucher remplit le nom et le lien.
   static const _connues = [
-    ('Hulu', 'https://www.hulu.com'), ('Max', 'https://play.max.com'), ('Sling', 'https://watch.sling.com'),
-    ('Spectrum TV', 'https://watch.spectrum.net'), ('The Roku Channel', 'https://therokuchannel.roku.com'),
-    ('TED', 'https://www.ted.com'), ('Tubi', 'https://tubitv.com'), ('Pluto TV', 'https://pluto.tv'),
-    ('Apple TV', 'https://tv.apple.com'), ('Paramount+', 'https://www.paramountplus.com'), ('Crunchyroll', 'https://www.crunchyroll.com'),
-    ('Dailymotion', 'https://www.dailymotion.com'), ('Deezer', 'https://www.deezer.com'), ('ARTE', 'https://www.arte.tv'),
-    ('France.tv', 'https://www.france.tv'), ('Molotov', 'https://www.molotov.tv'), ('RMC BFM Play', 'https://www.rmcbfmplay.com'), //
+    ('Hulu', 'https://www.hulu.com', 0xFF1CB367), ('Spectrum TV', 'https://watch.spectrum.net', 0xFF003057),
+    ('Sling TV', 'https://watch.sling.com', 0xFF0A74DA), ('The Roku Channel', 'https://therokuchannel.roku.com', 0xFF662D91),
+    ('TED', 'https://www.ted.com', 0xFFE62B1E), ('Apple TV', 'https://tv.apple.com', 0xFF222222),
+    ('Max', 'https://play.max.com', 0xFF1B2BDB), ('Paramount+', 'https://www.paramountplus.com', 0xFF0064FF),
+    ('Tubi', 'https://tubitv.com', 0xFF6A1B9A), ('Pluto TV', 'https://pluto.tv', 0xFF1A1A1A),
+    ('Crunchyroll', 'https://www.crunchyroll.com', 0xFFF47521), ('Dailymotion', 'https://www.dailymotion.com', 0xFF0D47A1),
+    ('Deezer', 'https://www.deezer.com', 0xFF7B2FF7), ('ARTE', 'https://www.arte.tv', 0xFFE0491B),
+    ('France.tv', 'https://www.france.tv', 0xFF1E3A8A), ('Molotov', 'https://www.molotov.tv', 0xFFC9A000),
+    ('RMC BFM Play', 'https://www.rmcbfmplay.com', 0xFF0B4F9E), //
   ];
 
   Future<void> _addApp(BuildContext context) async {
@@ -40,7 +43,7 @@ class AppsTab extends StatelessWidget {
             Wrap(
               spacing: 6,
               children: [
-                for (final (nom, lien) in _connues)
+                for (final (nom, lien, _) in _connues)
                   ActionChip(
                     visualDensity: VisualDensity.compact,
                     label: Text(nom),
@@ -142,11 +145,11 @@ class AppsTab extends StatelessWidget {
         ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          sliver: SliverGrid.count(
-            crossAxisCount: 3,
-            mainAxisSpacing: 14,
-            crossAxisSpacing: 14,
-            childAspectRatio: 0.95,
+          sliver: SliverGrid.extent(
+            maxCrossAxisExtent: 230,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.75,
             children: [
               for (final (i, a) in surTv.indexed)
                 _AppTile(
@@ -170,6 +173,44 @@ class AppsTab extends StatelessWidget {
             ],
           ),
         ),
+        if (surTv.isEmpty) ...[
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: Text('Encore plus d\'apps', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'Elles s\'ouvrent si elles sont installées sur la TV. Appui long : l\'app rejoint ta liste.',
+                style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            sliver: SliverGrid.extent(
+              maxCrossAxisExtent: 230,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 1.75,
+              children: [
+                for (final (nom, lien, couleur) in _connues)
+                  if (!app.apps.any((a) => a.link == lien || a.name == nom))
+                    _AppTile(
+                      app: TvApp(name: nom, link: lien, color: couleur),
+                      onTap: () {
+                        Vibre.lightImpact();
+                        app.launch(lien);
+                      },
+                      onLongPress: () => app.addApp(TvApp(name: nom, link: lien, color: couleur)),
+                    ),
+              ],
+            ),
+          ),
+        ],
         if (surTv.isEmpty) SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -199,31 +240,26 @@ class _AppTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Color(app.color);
+    // Fond clair : texte sombre.
+    final encre = color.computeLuminance() > 0.55 ? Colors.black : Colors.white;
     return Material(
-      color: AppColors.card(context),
-      borderRadius: BorderRadius.circular(20),
+      color: color,
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircleAvatar(
-              radius: 26,
-              backgroundColor: color,
-              child: Text(
-                app.name.characters.first.toUpperCase(),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
-              ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Center(
+            child: Text(
+              app.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 20, height: 1.1, fontWeight: FontWeight.w800, color: encre),
             ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text(app.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
-            ),
-          ],
+          ),
         ),
       ),
     );

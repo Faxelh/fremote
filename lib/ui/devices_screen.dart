@@ -7,6 +7,7 @@ import '../services/models.dart';
 import '../services/saisie_mac.dart';
 import 'pairing_dialog.dart';
 import 'i18n_text.dart';
+import 'marques_screen.dart';
 import '../services/i18n.dart';
 
 class DevicesScreen extends StatefulWidget {
@@ -156,6 +157,16 @@ class _DevicesScreenState extends State<DevicesScreen> {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.only(bottom: 96),
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: FilledButton.tonalIcon(
+                onPressed: () async {
+                  await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const MarquesScreen()));
+                },
+                icon: const Icon(Icons.apps),
+                label: const Text('Choisir ma marque'),
+              ),
+            ),
             if (app.tvs.isNotEmpty) const _Header('Enregistrées'),
             for (final tv in app.tvs)
               ListTile(

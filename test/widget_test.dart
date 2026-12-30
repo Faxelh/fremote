@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fremote/protocol/adb.dart';
@@ -21,7 +22,12 @@ import 'package:fremote/services/hors_wifi.dart';
 import 'package:fremote/services/nos_applis.dart';
 import 'package:fremote/services/recherche_ir.dart';
 import 'package:fremote/services/saisie_mac.dart';
+import 'package:fremote/ui/apps_tab.dart';
+import 'package:fremote/ui/i18n_text.dart';
+import 'package:fremote/ui/marques_screen.dart';
+import 'package:fremote/ui/remote_tab.dart';
 import 'package:pointycastle/export.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Une TV d'essai qui ne réagit qu'à ses propres codes, avec un peu de retard.
 class _FausseTv implements EcouteTv {
@@ -412,6 +418,27 @@ void main() {
     client.close(force: true);
     await s.close(force: true);
   });
+
+  for (final (largeur, hauteur) in const [(320.0, 640.0), (360.0, 780.0), (412.0, 915.0), (900.0, 700.0)]) {
+    testWidgets('télécommande complète sans débordement en ${largeur.toInt()} × ${hauteur.toInt()}', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      t.view.physicalSize = Size(largeur, hauteur);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(home: LocaleScope(child: Scaffold(body: RemoteTab(onKeyboard: () {})))));
+      for (final mot in ['Outils', 'Infos', 'Retour', 'Quitter', 'Menu', 'Muet', 'Source']) {
+        expect(find.text(mot), findsOneWidget, reason: mot);
+      }
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(MaterialApp(home: LocaleScope(child: const MarquesScreen())));
+      expect(find.text('SAMSUNG'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(MaterialApp(home: LocaleScope(child: const Scaffold(body: AppsTab()))));
+      expect(find.text('Netflix'), findsNothing); // la liste n'est lue qu'au démarrage de l'app
+      expect(find.text('Hulu'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   test('vote : une voix par appareil, le premier en tête gagne', () async {
     final v = Invite.instance;
