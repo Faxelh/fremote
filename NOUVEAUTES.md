@@ -1,3 +1,8 @@
+Fremote 2.10.0
+- Vote en famille : choisis de deux à six chaînes ou apps, chacun vote depuis son téléphone sans rien installer, et le gagnant s'ouvre sur la TV
+- La roue : elle tire au sort une chaîne ou une app quand personne n'est d'accord
+- Éteindre toutes les TV d'un seul geste, quand plusieurs TV sont associées
+
 Fremote 2.9.0
 - Confort, une nouvelle page (menu, ou onglet Remote › Plus) avec six aides
 - Couper la pub : le son revient tout seul après 30 secondes à 5 minutes

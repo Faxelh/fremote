@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../protocol/autres_tv.dart';
 import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
 import '../services/confort.dart';
@@ -146,11 +149,231 @@ class ConfortScreen extends StatelessWidget {
                   child: const Text('Partager'),
                 ),
               ]),
+              bloc(Icons.how_to_vote_outlined, 'Vote en famille', 'Choisis de deux à six chaînes ou apps : chacun vote depuis son téléphone, et le gagnant s\'ouvre sur la TV.', [
+                FilledButton.tonal(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const VoteScreen())),
+                  child: const Text('Préparer un vote'),
+                ),
+              ]),
+              bloc(Icons.casino_outlined, 'La roue', 'Personne n\'est d\'accord ? La roue tire au sort une chaîne ou une app.', [
+                FilledButton.tonal(
+                  onPressed: () => showDialog<void>(context: context, builder: (_) => const _Roue()),
+                  child: const Text('Tourner la roue'),
+                ),
+              ]),
+              if (app.tvs.where((t) => t.paired).length > 1)
+                bloc(Icons.power_settings_new, 'Éteindre toutes les TV', 'Chaque TV associée qui est allumée s\'éteint, l\'une après l\'autre.', [
+                  FilledButton.tonal(
+                    onPressed: () async {
+                      final messager = ScaffoldMessenger.of(context);
+                      final noms = await app.eteindreTout();
+                      messager.showSnackBar(SnackBar(
+                          content: Text(noms.isEmpty ? tr('Aucune TV allumée n\'a répondu.') : trf('Éteintes : {noms}', {'noms': noms.join(', ')}))));
+                    },
+                    child: const Text('Tout éteindre'),
+                  ),
+                ]),
             ],
           );
         },
       ),
     );
+  }
+}
+
+typedef _Choix = ({String nom, void Function() lancer});
+
+/// Les chaînes préférées, puis les apps (celles de la TV si elle les donne).
+List<_Choix> _possibles() {
+  final app = AppState.instance;
+  final conn = app.connection;
+  return [
+    for (final c in app.chaines) (nom: c.nom, lancer: () => app.allerChaine(c.numero)),
+    if (conn is AutreTv && conn.catalogue.isNotEmpty)
+      for (final a in conn.catalogue) (nom: a.nom, lancer: () => app.launch('app:${a.id}'))
+    else
+      for (final a in app.apps) (nom: a.name, lancer: () => app.launch(a.link)),
+  ];
+}
+
+class _Roue extends StatefulWidget {
+  const _Roue();
+
+  @override
+  State<_Roue> createState() => _RoueState();
+}
+
+class _RoueState extends State<_Roue> {
+  final _choix = _possibles();
+  final _hasard = Random();
+  int _i = 0;
+  int _tours = 0;
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _tourner();
+  }
+
+  void _tourner() {
+    if (_choix.isEmpty) return;
+    setState(() => _tours = 18);
+    _cran();
+  }
+
+  /// Vite au début, puis de plus en plus lentement.
+  void _cran() {
+    _t = Timer(Duration(milliseconds: 60 + (18 - _tours) * 14), () {
+      if (!mounted) return;
+      setState(() {
+        _tours--;
+        final avant = _i;
+        _i = _hasard.nextInt(_choix.length);
+        if (_i == avant) _i = (_i + 1) % _choix.length;
+      });
+      if (_tours > 0) {
+        _cran();
+      } else {
+        Vibre.lightImpact();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('La roue'),
+        content: SizedBox(
+          width: 280,
+          height: 110,
+          child: Center(
+            child: Text(
+              _choix.isEmpty ? tr('Ajoute d\'abord des chaînes ou des apps.') : _choix[_i].nom,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: _tours > 0 ? AppColors.muted(context) : null),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: _tours > 0 || _choix.isEmpty ? null : _tourner, child: const Text('Relancer')),
+          FilledButton(
+            onPressed: _tours > 0 || _choix.isEmpty
+                ? null
+                : () {
+                    Navigator.pop(context);
+                    _choix[_i].lancer();
+                  },
+            child: const Text('Ouvrir sur la TV'),
+          ),
+        ],
+      );
+}
+
+class VoteScreen extends StatefulWidget {
+  const VoteScreen({super.key});
+
+  @override
+  State<VoteScreen> createState() => _VoteScreenState();
+}
+
+class _VoteScreenState extends State<VoteScreen> {
+  final invite = Invite.instance;
+  final _possible = _possibles();
+  final _pris = <int>{};
+
+  Future<void> _commencer() async {
+    try {
+      await invite.commencerVote([for (final i in _pris) _possible[i]]);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connecte d\'abord cet appareil au Wi‑Fi.')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Vote en famille')),
+        body: ListenableBuilder(
+          listenable: invite,
+          builder: (context, _) => ListView(padding: const EdgeInsets.all(20), children: invite.vote ? _urne(context) : _liste(context)),
+        ),
+      );
+
+  List<Widget> _liste(BuildContext context) => [
+        Text('Choisis de deux à six propositions.', style: TextStyle(color: AppColors.muted(context))),
+        const SizedBox(height: 14),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (i, c) in _possible.indexed)
+            FilterChip(
+              label: Text(c.nom),
+              selected: _pris.contains(i),
+              onSelected: _pris.length >= 6 && !_pris.contains(i) ? null : (v) => setState(() => v ? _pris.add(i) : _pris.remove(i)),
+            ),
+        ]),
+        const SizedBox(height: 20),
+        FilledButton(onPressed: _pris.length < 2 ? null : _commencer, child: const Text('Ouvrir le vote')),
+      ];
+
+  List<Widget> _urne(BuildContext context) {
+    final a = invite.adresse;
+    final tete = invite.gagnant;
+    return [
+      if (a != null) ...[
+        Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: CustomPaint(size: const Size(220, 220), painter: _Qr(qr(a))),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Chacun scanne ce code sur le même Wi‑Fi, puis touche son choix. Un appareil, une voix.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.muted(context)),
+        ),
+        const SizedBox(height: 18),
+      ],
+      for (final (i, c) in invite.choix.indexed)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(c.nom, style: TextStyle(fontWeight: i == tete ? FontWeight.w800 : FontWeight.w500))),
+              Text('${invite.voixPour(i)}'),
+            ]),
+            const SizedBox(height: 4),
+            LinearProgressIndicator(value: invite.votants == 0 ? 0 : invite.voixPour(i) / invite.votants, minHeight: 8),
+          ]),
+        ),
+      const SizedBox(height: 8),
+      FilledButton(
+        onPressed: tete == null
+            ? null
+            : () {
+                final gagnant = invite.choix[tete];
+                invite.fermer();
+                Navigator.pop(context);
+                gagnant.lancer();
+              },
+        child: const Text('Ouvrir le gagnant sur la TV'),
+      ),
+      TextButton(
+        onPressed: () {
+          invite.fermer();
+          Navigator.pop(context);
+        },
+        child: const Text('Annuler le vote'),
+      ),
+    ];
   }
 }
 

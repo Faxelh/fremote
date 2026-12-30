@@ -258,6 +258,43 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return f;
   }
 
+  Future<RemoteConnection> _liaison(TvDevice tv) async => tv.marque != MarqueTv.google
+      ? await _autre(tv)
+      : tv.ancien
+          ? AncienneConnexion(host: tv.host, port: tv.port, identity: _identity!)
+          : RemoteConnection(host: tv.host, port: tv.port, identity: _identity!);
+
+  /// Éteint chaque TV associée qui se dit allumée, l'une après l'autre. Une TV qui ne dit pas son état
+  /// est laissée : la touche Marche risquerait de l'allumer. Renvoie les noms des TV éteintes.
+  Future<List<String>> eteindreTout() async {
+    final faites = <String>[];
+    for (final tv in tvs.where((t) => t.paired).toList()) {
+      if (tv.marque == MarqueTv.google && _identity == null) continue;
+      final deja = tv.id == activeId && connected ? _conn : null;
+      final c = deja ?? await _liaison(tv);
+      try {
+        if (deja == null) {
+          c.deviceName = deviceName;
+          await c.connect().timeout(const Duration(seconds: 8));
+          // L'état arrive juste après l'ouverture.
+          for (var i = 0; i < 15 && c.isOn == null; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+        }
+        if (c is AutreTv ? await c.estAllumee() : c.isOn == true) {
+          c.sendKey(TvKey.power);
+          faites.add(tv.name);
+          await Future<void>.delayed(const Duration(milliseconds: 600));
+        }
+      } catch (_) {
+        // Éteinte ou absente du Wi‑Fi.
+      } finally {
+        if (deja == null) await c.close();
+      }
+    }
+    return faites;
+  }
+
   Future<bool> _doConnect(TvDevice tv) async {
     status = ConnStatus.connecting;
     message = null;
@@ -287,11 +324,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     // 2) Session sécurisée avec notre certificat
-    final c = !google
-        ? await _autre(tv)
-        : tv.ancien
-        ? AncienneConnexion(host: tv.host, port: tv.port, identity: _identity!)
-        : RemoteConnection(host: tv.host, port: tv.port, identity: _identity!);
+    final c = await _liaison(tv);
     c.deviceName = deviceName;
     c.onChanged = () {
       // La TV donne son adresse MAC : le bouton Marche pourra la réveiller.

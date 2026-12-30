@@ -394,7 +394,7 @@ void main() {
   test('invité : secret exigé, seules les touches prévues passent', () async {
     final presses = <int>[];
     final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    s.listen((q) => Invite.repondre(q, 'secret', (t) async => presses.add(t)));
+    s.listen((q) => Invite.instance.repondre(q, 'secret', (t) async => presses.add(t)));
     final client = HttpClient();
     Future<int> appel(String methode, String chemin) async {
       final r = await (await client.openUrl(methode, Uri.parse('http://127.0.0.1:${s.port}$chemin'))).close();
@@ -411,6 +411,35 @@ void main() {
     expect(Invite.page(), isNot(contains('null')));
     client.close(force: true);
     await s.close(force: true);
+  });
+
+  test('vote : une voix par appareil, le premier en tête gagne', () async {
+    final v = Invite.instance;
+    v.choix = [for (final n in ['RTI 1', 'Netflix', '<b>NCI</b>']) (nom: n, lancer: () {})];
+    expect(v.gagnant, isNull);
+    v.voter('a', 1);
+    v.voter('b', 0);
+    expect(v.gagnant, 0); // égalité : le premier de la liste
+    v.voter('b', 1);
+    v.voter('b', 9);
+    v.voter('c', 0);
+    expect((v.gagnant, v.votants, v.voixPour(1)), (1, 3, 2));
+
+    final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    s.listen((q) => v.repondre(q, 'secret', (_) async {}));
+    final client = HttpClient();
+    Future<String> appel(String methode, String chemin) async {
+      final r = await (await client.openUrl(methode, Uri.parse('http://127.0.0.1:${s.port}$chemin'))).close();
+      return r.transform(utf8.decoder).join();
+    }
+
+    await appel('POST', '/secret/vote/2');
+    final etat = jsonDecode(await appel('GET', '/secret/etat')) as Map;
+    expect((etat['voix'], etat['moi']).toString(), ([1, 2, 1], 2).toString());
+    client.close(force: true);
+    await s.close(force: true);
+    v.finirVote();
+    expect(v.vote, isFalse);
   });
 
   test('volume maximum : pourcentage et heures de nuit', () {
