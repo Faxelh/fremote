@@ -5,6 +5,7 @@ import '../services/app_state.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
 import 'palette.dart';
+import 'send_link_screen.dart';
 
 /// Clavier : tu tapes sur le téléphone, le texte arrive dans le champ actif
 /// de la TV (recherche YouTube, Netflix, identifiants…).
@@ -15,6 +16,78 @@ Future<void> showKeyboardSheet(BuildContext context) {
     showDragHandle: true,
     builder: (_) => const _KeyboardSheet(),
   );
+}
+
+/// Rechercher, sans jamais valider au hasard : un site ou une app s'ouvre ; dans un champ ouvert, le texte est écrit
+/// puis validé ; sinon on demande où chercher. Renvoie vrai si le texte a été utilisé.
+Future<bool> rechercherSurTv(BuildContext context, String texte, {bool dejaEcrit = false}) async {
+  final app = AppState.instance;
+  final t = texte.trim();
+  if (t.isEmpty) return false;
+  void dire(String m) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> ecrire() async {
+    if (!dejaEcrit) app.keysMode ? await app.typeText(t) : await app.sendText(t);
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    await app.sendKey(TvKey.enter);
+  }
+
+  if (app.connection?.champOuvert == true) {
+    await ecrire();
+    return true;
+  }
+  final d = Service.destination(t);
+  if (d != null) {
+    await app.launch(d.lien);
+    dire(trf('Ouverture de {app}', {'app': d.nom}));
+    return true;
+  }
+  if (!context.mounted) return false;
+  final choix = await showDialog<String>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: Text(trf('Chercher « {q} » où ?', {'q': t})),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Text('Aucun champ de texte n\'est ouvert sur la TV.', style: TextStyle(fontSize: 13, color: AppColors.muted(ctx))),
+        ),
+        for (final s in Service.tous.where((s) => const {'YouTube', 'Netflix', 'Google'}.contains(s.nom)))
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, s.modele.replaceAll('{q}', Uri.encodeQueryComponent(t))),
+            child: ListTile(leading: Icon(s.icone, color: s.couleur), title: Text(s.nom)),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(ctx, 'tv'),
+          child: const ListTile(leading: Icon(Icons.manage_search), title: Text('Recherche de la TV')),
+        ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(ctx, 'ecrire'),
+          child: const ListTile(leading: Icon(Icons.keyboard), title: Text('Écrire quand même, un champ est ouvert')),
+        ),
+      ],
+    ),
+  );
+  if (choix == null) return false;
+  if (choix == 'ecrire') {
+    await ecrire();
+  } else if (choix == 'tv') {
+    await app.sendKey(TvKey.search);
+    // La TV annonce son champ quand il est prêt ; sans lui, rien n'est validé.
+    for (var i = 0; i < 40 && app.connection?.champOuvert != true; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (app.connection?.champOuvert != true) {
+      dire(tr('La TV n\'a pas ouvert sa recherche. Choisis YouTube ou Netflix, ou ouvre un champ sur la TV.'));
+      return false;
+    }
+    app.keysMode ? await app.typeText(t) : await app.sendText(t);
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    await app.sendKey(TvKey.enter);
+  } else {
+    await app.launch(choix);
+  }
+  return true;
 }
 
 class _KeyboardSheet extends StatefulWidget {
@@ -32,7 +105,9 @@ class _KeyboardSheetState extends State<_KeyboardSheet> {
   Future<void> _send({bool thenEnter = false}) async {
     final text = _controller.text;
     if (text.isEmpty) return;
-    if (app.keysMode) {
+    if (thenEnter) {
+      if (!await rechercherSurTv(context, text)) return;
+    } else if (app.keysMode) {
       for (final ch in text.characters) {
         await app.typeChar(ch);
         await Future<void>.delayed(const Duration(milliseconds: 40));
@@ -40,10 +115,7 @@ class _KeyboardSheetState extends State<_KeyboardSheet> {
     } else {
       await app.sendText(text);
     }
-    if (thenEnter) {
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      await app.sendKey(TvKey.enter);
-    }
+    if (!mounted) return;
     setState(() {
       _history.remove(text);
       _history.insert(0, text);
@@ -69,7 +141,7 @@ class _KeyboardSheetState extends State<_KeyboardSheet> {
           const Text('Clavier', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
            Text(
-            'Sélectionne d\'abord un champ de recherche sur la TV.',
+            'Une app (YouTube), un site, ou ta recherche : Fremote l\'ouvre au bon endroit.',
             style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
           ),
           const SizedBox(height: 12),

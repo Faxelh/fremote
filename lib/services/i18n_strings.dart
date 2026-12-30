@@ -2,6 +2,12 @@
 
 const translations = <String, Map<String, String>>{
   'en': {
+    'Chercher « {q} » où ?': 'Search for “{q}” where?',
+    'Aucun champ de texte n\'est ouvert sur la TV.': 'No text field is open on the TV.',
+    'Recherche de la TV': 'TV search',
+    'Écrire quand même, un champ est ouvert': 'Type anyway, a field is open',
+    'La TV n\'a pas ouvert sa recherche. Choisis YouTube ou Netflix, ou ouvre un champ sur la TV.': 'The TV did not open its search. Choose YouTube or Netflix, or open a field on the TV.',
+    'Une app (YouTube), un site, ou ta recherche : Fremote l\'ouvre au bon endroit.': 'An app (YouTube), a site or your search: Fremote opens it in the right place.',
     'Rechercher une app': 'Search for an app',
     'La TV a refusé ce fichier : format non pris en charge.': 'The TV refused this file: format not supported.',
     'Pavé tactile': 'Touchpad',
@@ -686,6 +692,12 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ You have the latest version.',
   },
   'es': {
+    'Chercher « {q} » où ?': '¿Dónde buscar «{q}»?',
+    'Aucun champ de texte n\'est ouvert sur la TV.': 'No hay ningún campo de texto abierto en la TV.',
+    'Recherche de la TV': 'Búsqueda de la TV',
+    'Écrire quand même, un champ est ouvert': 'Escribir de todos modos, hay un campo abierto',
+    'La TV n\'a pas ouvert sa recherche. Choisis YouTube ou Netflix, ou ouvre un champ sur la TV.': 'La TV no abrió su búsqueda. Elige YouTube o Netflix, o abre un campo en la TV.',
+    'Une app (YouTube), un site, ou ta recherche : Fremote l\'ouvre au bon endroit.': 'Una app (YouTube), un sitio o tu búsqueda: Fremote lo abre en el lugar correcto.',
     'Rechercher une app': 'Buscar una app',
     'La TV a refusé ce fichier : format non pris en charge.': 'La TV rechazó este archivo: formato no compatible.',
     'Pavé tactile': 'Panel táctil',
@@ -1370,6 +1382,12 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ Tienes la última versión.',
   },
   'ru': {
+    'Chercher « {q} » où ?': 'Где искать «{q}»?',
+    'Aucun champ de texte n\'est ouvert sur la TV.': 'На ТВ не открыто поле ввода.',
+    'Recherche de la TV': 'Поиск на ТВ',
+    'Écrire quand même, un champ est ouvert': 'Всё равно ввести: поле открыто',
+    'La TV n\'a pas ouvert sa recherche. Choisis YouTube ou Netflix, ou ouvre un champ sur la TV.': 'ТВ не открыл поиск. Выберите YouTube или Netflix либо откройте поле на ТВ.',
+    'Une app (YouTube), un site, ou ta recherche : Fremote l\'ouvre au bon endroit.': 'Приложение (YouTube), сайт или запрос: Fremote откроет в нужном месте.',
     'Rechercher une app': 'Найти приложение',
     'La TV a refusé ce fichier : format non pris en charge.': 'ТВ отклонил файл: формат не поддерживается.',
     'Pavé tactile': 'Сенсорная панель',
@@ -2054,6 +2072,12 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ У вас последняя версия.',
   },
   'de': {
+    'Chercher « {q} » où ?': 'Wo nach „{q}“ suchen?',
+    'Aucun champ de texte n\'est ouvert sur la TV.': 'Auf dem TV ist kein Textfeld geöffnet.',
+    'Recherche de la TV': 'TV-Suche',
+    'Écrire quand même, un champ est ouvert': 'Trotzdem schreiben, ein Feld ist offen',
+    'La TV n\'a pas ouvert sa recherche. Choisis YouTube ou Netflix, ou ouvre un champ sur la TV.': 'Der TV hat seine Suche nicht geöffnet. Wähle YouTube oder Netflix oder öffne ein Feld auf dem TV.',
+    'Une app (YouTube), un site, ou ta recherche : Fremote l\'ouvre au bon endroit.': 'Eine App (YouTube), eine Seite oder deine Suche: Fremote öffnet es am richtigen Ort.',
     'Rechercher une app': 'App suchen',
     'La TV a refusé ce fichier : format non pris en charge.': 'Der TV hat die Datei abgelehnt: Format nicht unterstützt.',
     'Pavé tactile': 'Touchpad',

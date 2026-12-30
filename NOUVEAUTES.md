@@ -1,3 +1,8 @@
+Fremote 2.13.0
+- Clavier corrigé : taper « YouTube.com » ouvre YouTube. Avant, sans champ de texte ouvert sur la TV, Entrée ouvrait l'app sélectionnée à l'écran (Netflix, par exemple)
+- Une app, un site ou une recherche : Fremote comprend ce que tu tapes, et demande où chercher quand la TV n'attend pas de texte
+- Le nom technique « com.google.android.tv.remote.service » ne s'affiche plus sous le nom de la TV
+
 Fremote 2.12.0
 - Photos, vidéos et musiques du téléphone s'envoient aussi aux TV Samsung, LG, Roku et Fire TV, avec lecture, pause, stop et diaporama
 - Apps : une barre de recherche, sur ta liste, sur celles de la TV et sur les apps déjà prêtes

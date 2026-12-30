@@ -10,6 +10,7 @@ import '../services/app_state.dart';
 import '../services/i18n.dart';
 import 'azerty_tab.dart';
 import 'i18n_text.dart';
+import 'keyboard_sheet.dart';
 import 'palette.dart';
 
 /// Onglet Clavier : clavier du téléphone (synchronisé en direct avec la TV)
@@ -122,6 +123,15 @@ class _PhoneKeyboardState extends State<PhoneKeyboard> {
 
   Future<void> _enter() async {
     Vibre.mediumImpact();
+    // Sans champ ouvert sur la TV, Entrée ouvrirait l'app sélectionnée à l'écran.
+    if (_c.text.trim().isNotEmpty && app.connection?.champOuvert != true) {
+      if (await rechercherSurTv(context, _c.text, dejaEcrit: true)) {
+        _c.clear();
+        _last = '';
+        if (mounted) setState(() {});
+      }
+      return;
+    }
     await app.sendKey(TvKey.enter);
   }
 
@@ -129,7 +139,7 @@ class _PhoneKeyboardState extends State<PhoneKeyboard> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final label = app.connection?.fieldLabel ?? '';
-    final imeActive = app.connection?.imeReady ?? false;
+    final imeActive = app.connection?.champOuvert ?? false;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [

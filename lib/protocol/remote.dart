@@ -56,6 +56,9 @@ class RemoteConnection {
   /// Texte du champ de saisie actif sur la TV (synchronisé).
   String fieldText = '';
   String fieldLabel = '';
+  /// Un champ de saisie est-il ouvert sur la TV, là, maintenant ? Sans lui, Entrée valide ce qui est
+  /// sélectionné à l'écran : une recherche tapée sur l'accueil ouvrait l'app en surbrillance.
+  bool champOuvert = false;
   int _imeCounter = 0;
   int _fieldCounter = 0;
   bool _hasImeCounter = false;
@@ -134,10 +137,12 @@ class RemoteConnection {
       final inject = m.msg(_fImeKeyInject)!;
       final app = inject.msg(1);
       final pkg = app?.strOf(12) ?? '';
-      if (pkg.isNotEmpty) currentApp = pkg;
+      // Le service de la télécommande lui-même n'est pas une app ouverte.
+      if (pkg.isNotEmpty && pkg != 'com.google.android.tv.remote.service') currentApp = pkg;
       _imeCounter = app?.intOf(1) ?? 0;
       final status = inject.msg(2);
       _fieldCounter = status?.intOf(1) ?? 0;
+      champOuvert = _fieldCounter != 0;
       if (status != null) {
         fieldText = status.strOf(2);
         final label = status.strOf(6);
@@ -163,6 +168,7 @@ class RemoteConnection {
       if (status != null) {
         _fieldCounter = status.intOf(1);
         _hasFieldCounter = true;
+        champOuvert = true;
         fieldText = status.strOf(2);
         final label = status.strOf(6);
         if (label.isNotEmpty) fieldLabel = label;
@@ -196,6 +202,8 @@ class RemoteConnection {
   }
 
   void sendKey(int keyCode, {int direction = KeyDirection.short}) {
+    // Ces touches quittent le champ ; la TV en annoncera un autre s'il y en a un.
+    if (keyCode == TvKey.home || keyCode == TvKey.back || keyCode == TvKey.power) champOuvert = false;
     _send(ProtoWriter()
       ..message(
           _fKeyInject,

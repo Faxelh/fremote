@@ -64,6 +64,8 @@ abstract class AutreTv extends RemoteConnection {
   @override
   bool get imeReady => true;
   @override
+  bool get champOuvert => false;
+  @override
   bool get voiceSupported => false;
 
   /// Les ordres partent l'un après l'autre, dans l'ordre des appuis.

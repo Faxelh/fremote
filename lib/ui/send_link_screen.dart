@@ -79,6 +79,25 @@ class Service {
     return null;
   }
 
+  /// « YouTube.com », « youtube », « netflix.com/title/80057281 » ou n'importe quel site : ce qu'il faut ouvrir
+  /// sur la TV. Null pour une vraie recherche (« recette du garba »).
+  static ({String nom, String lien})? destination(String texte) {
+    final t = texte.trim();
+    if (t.isEmpty) return null;
+    String net(String x) => x.toLowerCase().replaceAll(RegExp(r'[\s+]'), '');
+    for (final s in tous) {
+      if (net(s.nom) == net(t)) return (nom: s.nom, lien: s.accueil);
+    }
+    final sansProtocole = t.replaceFirst(RegExp(r'^https?://', caseSensitive: false), '');
+    if (t.contains(RegExp(r'\s')) || !RegExp(r'^[\w-]+(\.[\w-]+)*\.[a-zA-Z]{2,}([/?#].*)?$').hasMatch(sansProtocole)) return null;
+    final fin = sansProtocole.indexOf(RegExp('[/?#]'));
+    final hote = (fin < 0 ? sansProtocole : sansProtocole.substring(0, fin)).toLowerCase();
+    final reste = fin < 0 ? '' : sansProtocole.substring(fin);
+    final service = pour('https://$hote');
+    if (service != null && (reste.isEmpty || reste == '/')) return (nom: service.nom, lien: service.accueil);
+    return (nom: service?.nom ?? hote, lien: 'https://$hote$reste');
+  }
+
   static Service? parNom(String nom) {
     for (final s in tous) {
       if (s.nom == nom) return s;

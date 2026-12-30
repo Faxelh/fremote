@@ -24,8 +24,10 @@ import 'package:fremote/services/recherche_ir.dart';
 import 'package:fremote/services/saisie_mac.dart';
 import 'package:fremote/ui/apps_tab.dart';
 import 'package:fremote/ui/i18n_text.dart';
+import 'package:fremote/ui/keyboard_sheet.dart';
 import 'package:fremote/ui/marques_screen.dart';
 import 'package:fremote/ui/remote_tab.dart';
+import 'package:fremote/ui/send_link_screen.dart';
 import 'package:pointycastle/export.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -511,6 +513,34 @@ void main() {
     code = 500;
     await expectLater(c.montrer('http://a/b.xyz', 'video/mp4', ''), throwsA(isA<PairingException>()));
     await tv.close(force: true);
+  });
+
+  test('clavier : un nom d\'app ou un site s\'ouvre, le reste est une recherche', () {
+    String? lien(String t) => Service.destination(t)?.lien;
+    for (final t in ['YouTube.com', 'youtube', ' You Tube ', 'www.youtube.com/', 'https://YouTube.com', 'm.youtube.com']) {
+      expect(lien(t), 'https://www.youtube.com', reason: t);
+    }
+    expect(lien('Prime Video'), 'https://www.primevideo.com');
+    expect(lien('youtu.be/AbC-1?t=3'), 'https://youtu.be/AbC-1?t=3');
+    expect(lien('abidjan.net/sport'), 'https://abidjan.net/sport');
+    for (final t in ['', 'recette du garba', 'garba', 'M. Bean', 'saison 1.5', '3.14', 'youtube recette']) {
+      expect(lien(t), isNull, reason: t);
+    }
+  });
+
+  testWidgets('clavier : sans champ ouvert, on demande où chercher au lieu de valider', (t) async {
+    late BuildContext ici;
+    await t.pumpWidget(MaterialApp(home: LocaleScope(child: Scaffold(body: Builder(builder: (c) {
+      ici = c;
+      return const SizedBox();
+    })))));
+    final fini = rechercherSurTv(ici, 'recette du garba');
+    await t.pumpAndSettle();
+    expect(find.text('YouTube'), findsOneWidget);
+    expect(find.text('Netflix'), findsOneWidget);
+    await t.tapAt(const Offset(5, 5)); // on ferme sans choisir
+    await t.pumpAndSettle();
+    expect(await fini, isFalse);
   });
 
   test('Fire TV : texte sans piège pour la commande', () {
