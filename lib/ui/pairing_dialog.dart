@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
+import '../protocol/autres_tv.dart';
 import '../protocol/pairing.dart';
 import '../services/app_state.dart';
 import '../services/models.dart';
@@ -31,6 +34,11 @@ class _PairingDialogState extends State<_PairingDialog> {
   final app = AppState.instance;
   final _code = TextEditingController();
   PairingSession? _session;
+  AutreTv? _autre;
+  Completer<String?>? _codeAttendu;
+
+  bool get _google => widget.tv.marque == MarqueTv.google;
+  int get _longueur => _google ? _session?.longueurCode ?? 6 : 4;
   _Step _step = _Step.preparing;
   String _status = '';
   String? _error;
@@ -50,6 +58,7 @@ class _PairingDialogState extends State<_PairingDialog> {
           ? 'Connexion à la TV…'
           : 'Création de la clé de sécurité (une seule fois, ~10 s)…';
     });
+    if (!_google) return _autreMarque();
     try {
       if (!app.hasIdentity) {
         await app.identity();
@@ -68,7 +77,40 @@ class _PairingDialogState extends State<_PairingDialog> {
     }
   }
 
+  /// Samsung, LG, Roku, Fire TV : la TV demande l'accord. Vizio : elle affiche un code.
+  Future<void> _autreMarque() async {
+    try {
+      await app.associerAutre(
+        widget.tv,
+        dire: (m) {
+          if (mounted) setState(() => _status = m);
+        },
+        demanderCode: () {
+          final attendu = _codeAttendu = Completer<String?>();
+          if (mounted) setState(() => _step = _Step.code);
+          return attendu.future;
+        },
+        ouverte: (c) => _autre = c,
+      );
+      _done = true;
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _step = _Step.error;
+        _error = e is PairingException ? e.message : 'Erreur : $e';
+      });
+    }
+  }
+
   Future<void> _submit() async {
+    final attendu = _codeAttendu;
+    if (attendu != null) {
+      if (_code.text.length != _longueur || attendu.isCompleted) return;
+      setState(() => _step = _Step.verifying);
+      attendu.complete(_code.text);
+      return;
+    }
     final session = _session;
     if (session == null) return;
     setState(() {
@@ -95,7 +137,15 @@ class _PairingDialogState extends State<_PairingDialog> {
 
   @override
   void dispose() {
-    if (!_done) _session?.close();
+    if (!_done) {
+      _session?.close();
+      final attendu = _codeAttendu;
+      if (attendu != null && !attendu.isCompleted) {
+        attendu.complete(null);
+      } else {
+        _autre?.close();
+      }
+    }
     _code.dispose();
     super.dispose();
   }
@@ -123,7 +173,7 @@ class _PairingDialogState extends State<_PairingDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_session?.ancien == true
+            Text(_longueur == 4
                 ? 'Tape le code à 4 caractères affiché sur ta TV.'
                 : 'Tape le code à 6 caractères affiché sur ta TV.'),
             const SizedBox(height: 14),
@@ -137,11 +187,11 @@ class _PairingDialogState extends State<_PairingDialog> {
               style: const TextStyle(fontSize: 28, letterSpacing: 8, fontWeight: FontWeight.w600),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F]')),
-                LengthLimitingTextInputFormatter(_session?.longueurCode ?? 6),
+                LengthLimitingTextInputFormatter(_longueur),
                 _UpperCase(),
               ],
               decoration: InputDecoration(
-                hintText: _session?.ancien == true ? 'A1B2' : tr('A1B2C3'),
+                hintText: !_google ? '1234' : _longueur == 4 ? 'A1B2' : tr('A1B2C3'),
                 errorText: _error,
                 errorMaxLines: 3,
                 border: const OutlineInputBorder(),

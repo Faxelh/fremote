@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../protocol/autres_tv.dart';
 import '../services/app_state.dart';
 import '../services/discovery.dart';
 import '../services/models.dart';
@@ -46,7 +47,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
     // il n'y a souvent que le dernier nombre à taper.
     final prefixes = await TvDiscovery.localPrefixes();
     if (!mounted) return;
-    final name = TextEditingController(text: 'Google TV');
+    final name = TextEditingController();
     final ip = TextEditingController(text: prefixes.isNotEmpty ? prefixes.first : '');
     ip.selection = TextSelection.collapsed(offset: ip.text.length);
     final ok = await showDialog<bool>(
@@ -56,7 +57,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: name, decoration: InputDecoration(labelText: tr('Nom'))),
+            TextField(controller: name, decoration: InputDecoration(labelText: tr('Nom (facultatif)'))),
             const SizedBox(height: 8),
             TextField(
               controller: ip,
@@ -106,8 +107,10 @@ class _DevicesScreenState extends State<DevicesScreen> {
       return;
     }
     final tv = app.addOrUpdateTv(
-      name: name.text.trim().isEmpty ? found : name.text.trim(),
+      name: name.text.trim().isEmpty ? found.name : name.text.trim(),
       host: host,
+      port: found.port,
+      marque: found.marque,
     );
     await _pair(tv);
   }
@@ -163,7 +166,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                       : null,
                 ),
                 title: Text(tv.name),
-                subtitle: Text('${tv.host}${tv.paired ? '' : ' · non appairée'}'),
+                subtitle: Text('${tv.marque == MarqueTv.google ? '' : '${tv.marque.nom} · '}${tv.host}${tv.paired ? '' : ' · ${tr('non appairée')}'}'),
                 onTap: () async {
                   if (!tv.paired) {
                     await _pair(tv);
@@ -227,9 +230,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
                           height: 24,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
-                        title: Text('Recherche des Google TV…'),
+                        title: Text('Recherche des TV…'),
                         subtitle: Text(
-                            'mDNS + balayage du Wi‑Fi. Le téléphone et la TV doivent être sur le même réseau.'),
+                            'Google TV, Android TV, Samsung, LG, Roku, Fire TV et Vizio. Le téléphone et la TV doivent être sur le même Wi‑Fi.'),
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -265,7 +268,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                         subtitle: Text(d.how.isEmpty ? d.host : '${d.host} · ${d.how}'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () async {
-                          final tv = app.addOrUpdateTv(name: d.name, host: d.host, port: d.port);
+                          final tv = app.addOrUpdateTv(name: d.name, host: d.host, port: d.port, marque: d.marque);
                           await _pair(tv);
                         },
                       ),

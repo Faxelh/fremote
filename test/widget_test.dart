@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fremote/protocol/adb.dart';
+import 'package:fremote/protocol/autres_tv.dart';
 import 'package:fremote/protocol/der.dart';
 import 'package:fremote/protocol/identity.dart';
 import 'package:fremote/protocol/pairing.dart';
@@ -248,6 +249,141 @@ void main() {
     final b64 = String.fromCharCodes(pub).split(' ').first;
     expect(base64.decode(b64).length, 524);
   }, timeout: const Timeout(Duration(minutes: 3)));
+
+  /// Une TV d'essai qui parle en WebSocket ; [recu] note tout ce qu'on lui dit.
+  Future<HttpServer> fausseTv(void Function(WebSocket, String chemin, String message) repondre,
+      {void Function(WebSocket, Uri)? ouverture}) async {
+    final serveur = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    serveur.listen((q) async {
+      final ws = await WebSocketTransformer.upgrade(q);
+      ouverture?.call(ws, q.uri);
+      ws.listen((m) => repondre(ws, q.uri.path, '$m'));
+    });
+    return serveur;
+  }
+
+  Future<void> souffler() => Future<void>.delayed(const Duration(milliseconds: 300));
+
+  test('Samsung : accord, jeton gardé, touches, texte et apps', () async {
+    final recu = <Map<String, dynamic>>[];
+    final adresses = <Uri>[];
+    final tv = await fausseTv((ws, _, m) {
+      final d = Map<String, dynamic>.from(jsonDecode(m) as Map);
+      recu.add(d);
+      if ((d['params'] as Map)['event'] == 'ed.installedApp.get') {
+        ws.add(jsonEncode({
+          'event': 'ed.installedApp.get',
+          'data': {'data': [{'appId': '99', 'name': 'Netflix'}, {'appId': '7', 'name': 'YouTube Kids'}]},
+        }));
+      }
+    }, ouverture: (ws, uri) {
+      adresses.add(uri);
+      ws.add(jsonEncode({'event': 'ms.channel.connect', 'data': {'token': 12345}}));
+    });
+    final c = SamsungTv(host: '127.0.0.1', port: tv.port);
+    await c.associer((_) {}, () async => null);
+    expect(c.cle, '12345');
+    expect(utf8.decode(base64.decode(adresses.single.queryParameters['name']!)), 'Fremote');
+    await souffler();
+    expect(c.catalogue.length, 2);
+    recu.clear();
+    c.sendKey(TvKey.volumeUp);
+    c.sendKey(TvKey.digit(5));
+    c.sendText('ab');
+    c.sendText('c');
+    c.sendKey(TvKey.del);
+    c.launch('https://www.netflix.com/title');
+    c.launch('https://www.youtube.com');
+    await souffler();
+    final p = recu.map((m) => m['params'] as Map).toList();
+    expect(p[0]['DataOfCmd'], 'KEY_VOLUP');
+    expect(p[1]['DataOfCmd'], 'KEY_5');
+    expect([for (final i in [2, 3, 4]) utf8.decode(base64.decode(p[i]['Cmd'] as String))], ['ab', 'abc', 'ab']);
+    expect((p[5]['data'] as Map)['appId'], '99'); // celle que la TV annonce
+    expect((p[6]['data'] as Map)['appId'], '111299001912'); // et pas YouTube Kids
+    await c.close();
+    final d = SamsungTv(host: '127.0.0.1', port: tv.port, cle: c.cle);
+    await d.connect();
+    expect(adresses.last.queryParameters['token'], '12345');
+    Object? perte;
+    d.onClosed = (e) => perte = e;
+    await tv.close(force: true);
+    await d.close();
+    await souffler();
+    expect(perte, isNull); // fermée par nous : pas d'alerte
+  });
+
+  test('LG : accord, clé gardée, touches sur le second canal, volume', () async {
+    final boutons = <String>[];
+    final demandes = <Map<String, dynamic>>[];
+    late HttpServer tv;
+    tv = await fausseTv((ws, chemin, m) {
+      if (chemin == '/touches') return boutons.add(m);
+      final d = Map<String, dynamic>.from(jsonDecode(m) as Map);
+      demandes.add(d);
+      final uri = '${d['uri'] ?? ''}';
+      if (d['type'] == 'register') {
+        ws.add(jsonEncode({'type': 'response', 'id': d['id'], 'payload': {'pairingType': 'PROMPT'}}));
+        ws.add(jsonEncode({'type': 'registered', 'id': d['id'], 'payload': {'client-key': 'abc'}}));
+      } else if (uri.endsWith('getPointerInputSocket')) {
+        ws.add(jsonEncode({'type': 'response', 'id': d['id'], 'payload': {'socketPath': 'ws://127.0.0.1:${tv.port}/touches'}}));
+      } else if (uri.endsWith('getVolume')) {
+        ws.add(jsonEncode({'type': 'response', 'id': d['id'], 'payload': {'volumeStatus': {'volume': 12, 'maxVolume': 100, 'muteStatus': true}}}));
+      } else if (uri.endsWith('getinfo')) {
+        ws.add(jsonEncode({'type': 'response', 'id': d['id'], 'payload': {'wifiInfo': {'macAddress': 'a8:23:fe:00:11:22'}}}));
+      }
+    });
+    final c = LgTv(host: '127.0.0.1', port: tv.port);
+    await c.associer((_) {}, () async => null);
+    c.sendKey(TvKey.home);
+    c.sendKey(TvKey.digit(3));
+    c.sendText('é');
+    await souffler();
+    expect(c.cle, 'abc');
+    expect(boutons, ['type:button\nname:HOME\n\n', 'type:button\nname:3\n\n']);
+    expect((c.volume, c.muted, c.macTv), (12, true, 'A8:23:FE:00:11:22'));
+    expect((demandes.last['payload'] as Map)['text'], 'é');
+    await c.close();
+    await tv.close(force: true);
+  });
+
+  test('Roku : touches dans l\'ordre, texte, apps et refus expliqué', () async {
+    final recu = <String>[];
+    var refuse = false;
+    final tv = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    tv.listen((q) async {
+      if (q.method == 'POST') recu.add(q.uri.toString());
+      if (refuse) q.response.statusCode = 403;
+      if (q.uri.path == '/query/device-info') {
+        q.response.write('<device-info><wifi-mac>d8:31:34:00:11:22</wifi-mac><power-mode>PowerOn</power-mode></device-info>');
+      } else if (q.uri.path == '/query/apps') {
+        q.response.write('<apps><app id="12" type="appl" version="1">Netflix</app><app id="5">A &amp; B</app></apps>');
+      }
+      await q.response.close();
+    });
+    final c = RokuTv(host: '127.0.0.1', port: tv.port);
+    await c.associer((_) {}, () async => null);
+    await souffler();
+    expect(c.catalogue.map((a) => a.nom), ['Netflix', 'A & B']);
+    expect(c.macTv, 'D8:31:34:00:11:22');
+    c.sendKey(TvKey.up);
+    c.sendText('a é');
+    c.launch('app:5');
+    await souffler();
+    expect(recu, ['/keypress/Up', '/keypress/Lit_a', '/keypress/Lit_%20', '/keypress/Lit_%C3%A9', '/launch/5']);
+    refuse = true;
+    Object? perte;
+    c.onClosed = (e) => perte = e;
+    c.sendKey(TvKey.up);
+    await souffler();
+    expect(perte, isA<PairingException>());
+    await tv.close(force: true);
+  });
+
+  test('Fire TV : texte sans piège pour la commande', () {
+    expect(FireTv.texteSimple('l\'été à Paris'), 'l\'\\\'\'ete%sa%sParis');
+    expect(FireTv.texteSimple('été 😀'), 'ete%s');
+  });
 
   test('ancienne box (version 1) : messages exacts', () {
     expect(AncienneConnexion.touche(0, 0, 24), [1, 2, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24]);

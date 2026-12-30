@@ -30,6 +30,17 @@ class TvKey {
   static const settings = 176;
   static const input = 178;
   static const assistant = 219;
+  static const play = 126;
+  static const pause = 127;
+  static const record = 130;
+  static const red = 183;
+  static const green = 184;
+  static const yellow = 185;
+  static const blue = 186;
+  static const lastChannel = 229;
+  static const exit = 111; // Échap
+  static const tools = 257; // menu du contenu en cours
+  static const channelList = 256;
 
   static int digit(int d) => num0 + d;
 

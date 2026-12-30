@@ -1,3 +1,5 @@
+import '../protocol/autres_tv.dart';
+
 class TvDevice {
   TvDevice({
     required this.id,
@@ -6,6 +8,8 @@ class TvDevice {
     this.port = 6466,
     this.paired = false,
     this.ancien = false,
+    this.marque = MarqueTv.google,
+    this.cle = '',
   });
 
   final String id;
@@ -16,9 +20,14 @@ class TvDevice {
 
   /// Box qui parle l'ancienne version du protocole (trouvé à l'appairage).
   bool ancien;
+  MarqueTv marque;
+
+  /// Jeton donné par la TV à l'association (Samsung, LG, Vizio).
+  String cle;
 
   Map<String, dynamic> toJson() =>
-      {'id': id, 'name': name, 'host': host, 'port': port, 'paired': paired, 'ancien': ancien};
+      {'id': id, 'name': name, 'host': host, 'port': port, 'paired': paired, 'ancien': ancien,
+       'marque': marque.name, 'cle': cle};
 
   static TvDevice fromJson(Map<String, dynamic> j) => TvDevice(
         id: j['id'] as String,
@@ -27,6 +36,8 @@ class TvDevice {
         port: (j['port'] as num?)?.toInt() ?? 6466,
         paired: j['paired'] as bool? ?? false,
         ancien: j['ancien'] as bool? ?? false,
+        marque: MarqueTv.lire(j['marque']),
+        cle: j['cle'] as String? ?? '',
       );
 }
 

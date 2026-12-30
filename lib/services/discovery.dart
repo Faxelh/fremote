@@ -1,7 +1,7 @@
-// Recherche des Google TV sur le Wi‑Fi : trois méthodes en parallèle.
+// Recherche des TV sur le Wi‑Fi : trois méthodes en parallèle.
 //  1. mDNS « _androidtvremote2._tcp » (la télécommande officielle)
 //  2. mDNS « _googlecast._tcp » (le Chromecast intégré, souvent plus fiable)
-//  3. balayage du Wi‑Fi (ports 6466 et 8009) quand le mDNS est bloqué
+//  3. balayage du Wi‑Fi sur les portes de chaque marque, aussi quand le mDNS est bloqué
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -9,16 +9,20 @@ import 'dart:io';
 import 'package:bonsoir/bonsoir.dart';
 import 'package:flutter/foundation.dart';
 
+import '../protocol/autres_tv.dart';
+
 class DiscoveredTv {
   DiscoveredTv({
     required this.name,
     required this.host,
     this.port = 6466,
     this.how = '',
+    this.marque = MarqueTv.google,
   });
   final String name;
   final String host;
   final int port;
+  final MarqueTv marque;
 
   /// Comment la TV a été trouvée (affiché sous son nom).
   final String how;
@@ -48,19 +52,19 @@ class TvDiscovery {
     return h.endsWith('.') ? h.substring(0, h.length - 1) : h;
   }
 
-  void _add(String name, String host, String how) {
+  void _add(String name, String host, String how, {MarqueTv marque = MarqueTv.google, int port = 6466}) {
     if (host.isEmpty) return;
     final list = [...found.value];
     final i = list.indexWhere((t) => t.host == host);
     if (i >= 0) {
       // On garde le nom le plus parlant.
       if (list[i].name.startsWith('Google TV (') && !name.startsWith('Google TV (')) {
-        list[i] = DiscoveredTv(name: name, host: host, how: list[i].how);
+        list[i] = DiscoveredTv(name: name, host: host, how: list[i].how, marque: list[i].marque, port: list[i].port);
       } else {
         return;
       }
     } else {
-      list.add(DiscoveredTv(name: name, host: host, how: how));
+      list.add(DiscoveredTv(name: name, host: host, how: how, marque: marque, port: port));
     }
     found.value = list;
   }
@@ -108,8 +112,8 @@ class TvDiscovery {
     unawaited(scanSubnet());
   }
 
-  /// Balayage du Wi‑Fi : essaie les ports 6466 (télécommande) et 8009 (Cast)
-  /// sur toutes les adresses du réseau.
+  /// Balayage du Wi‑Fi : essaie les portes de chaque marque sur toutes les adresses
+  /// du réseau (24 à la fois : l'iPhone limite le nombre de connexions ouvertes).
   Future<void> scanSubnet() async {
     _stopScan = false;
     progress.value = 0;
@@ -123,8 +127,8 @@ class TvDiscovery {
       final total = prefixes.length * 254;
       for (final prefix in prefixes) {
         final hosts = [for (var n = 1; n < 255; n++) '$prefix$n'];
-        for (var i = 0; i < hosts.length && !_stopScan; i += 64) {
-          final batch = hosts.sublist(i, (i + 64).clamp(0, hosts.length).toInt());
+        for (var i = 0; i < hosts.length && !_stopScan; i += 24) {
+          final batch = hosts.sublist(i, (i + 24).clamp(0, hosts.length).toInt());
           await Future.wait(batch.map(_probe));
           done += batch.length;
           progress.value = done / total;
@@ -171,11 +175,8 @@ class TvDiscovery {
     if (found.value.any((t) => t.host == ip)) return;
     _running++;
     try {
-      final remote = await _open(ip, 6466, 650);
-      final cast = remote ? true : await _open(ip, 8009, 500);
-      if (!remote && !cast) return;
-      final name = await _friendlyName(ip) ?? 'Google TV ($ip)';
-      _add(name, ip, remote ? 'trouvée sur le Wi‑Fi' : 'Chromecast');
+      final tv = await _reconnaitre(ip, 650);
+      if (tv != null) _add(tv.name, ip, tv.how, marque: tv.marque, port: tv.port);
     } finally {
       _running--;
     }
@@ -200,11 +201,57 @@ class TvDiscovery {
     }
   }
 
-  /// Vérifie une adresse saisie à la main et renvoie son nom si elle répond.
-  static Future<String?> check(String ip) async {
-    if (!await _open(ip, 6466, 2500)) return null;
-    return await _friendlyName(ip) ?? 'Google TV ($ip)';
+  /// Quelle TV répond à cette adresse ? Chaque marque ouvre ses propres portes.
+  static Future<DiscoveredTv?> _reconnaitre(String ip, int ms) async {
+    const portes = [6466, 8002, 8001, 3001, 3000, 8060, 7345, 5555, 8009];
+    final reponses = await Future.wait(portes.map((p) => _open(ip, p, ms)));
+    final ouvertes = {for (var i = 0; i < portes.length; i++) if (reponses[i]) portes[i]};
+    if (ouvertes.isEmpty) return null;
+    DiscoveredTv tv(MarqueTv m, int port, String? nom) =>
+        DiscoveredTv(name: nom ?? '${m.nom} ($ip)', host: ip, port: port, how: m.nom, marque: m);
+    if (ouvertes.contains(6466)) {
+      return DiscoveredTv(name: await _friendlyName(ip) ?? 'Google TV ($ip)', host: ip, how: 'trouvée sur le Wi‑Fi');
+    }
+    if (ouvertes.contains(8001) || ouvertes.contains(8002)) {
+      final corps = await _page('http://$ip:8001/api/v2/');
+      if (corps != null && corps.contains('Samsung')) {
+        String? nom;
+        try {
+          nom = (jsonDecode(corps) as Map)['name'] as String?;
+        } catch (_) {}
+        return tv(MarqueTv.samsung, ouvertes.contains(8002) ? 8002 : 8001, nom?.replaceFirst('[TV] ', ''));
+      }
+    }
+    if (ouvertes.contains(8060)) {
+      final corps = await _page('http://$ip:8060/query/device-info');
+      if (corps != null && corps.contains('device-info')) {
+        return tv(MarqueTv.roku, 8060, RokuTv.balise(corps, 'user-device-name') ?? RokuTv.balise(corps, 'friendly-device-name'));
+      }
+    }
+    if (ouvertes.contains(3001)) return tv(MarqueTv.lg, 3001, null);
+    if (ouvertes.contains(3000) && (await _page('http://$ip:3000/'))?.trim() == 'Hello world') return tv(MarqueTv.lg, 3000, null);
+    if (ouvertes.contains(7345)) return tv(MarqueTv.vizio, 7345, null);
+    if (ouvertes.contains(5555)) return tv(MarqueTv.fire, 5555, null);
+    if (ouvertes.contains(8009)) {
+      return DiscoveredTv(name: await _friendlyName(ip) ?? 'Google TV ($ip)', host: ip, how: 'Chromecast');
+    }
+    return null;
   }
+
+  static Future<String?> _page(String adresse) async {
+    final client = HttpClient()..connectionTimeout = const Duration(milliseconds: 1500);
+    try {
+      final r = await (await client.getUrl(Uri.parse(adresse))).close().timeout(const Duration(seconds: 2));
+      return await r.transform(utf8.decoder).join().timeout(const Duration(seconds: 2));
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Vérifie une adresse saisie à la main et renvoie la TV si elle répond.
+  static Future<DiscoveredTv?> check(String ip) => _reconnaitre(ip, 2500);
 
   Future<void> stop() async {
     _stopScan = true;

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 
 import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
@@ -23,7 +24,7 @@ class RemoteTab extends StatefulWidget {
 }
 
 class _RemoteTabState extends State<RemoteTab> {
-  int _page = 0; // 0 = télécommande, 1 = pavé numérique
+  int _page = 0; // 0 = télécommande, 1 = pavé numérique, 2 = plus de touches
 
   @override
   Widget build(BuildContext context) {
@@ -39,8 +40,9 @@ class _RemoteTabState extends State<RemoteTab> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: SegmentedButton<int>(
                   segments: const [
-                    ButtonSegment(value: 0, icon: Icon(Icons.settings_remote), label: Text('Télécommande')),
-                    ButtonSegment(value: 1, icon: Icon(Icons.dialpad), label: Text('Pavé numérique')),
+                    ButtonSegment(value: 0, icon: Icon(Icons.settings_remote), label: Text('Touches')),
+                    ButtonSegment(value: 1, icon: Icon(Icons.dialpad), label: Text('Chiffres')),
+                    ButtonSegment(value: 2, icon: Icon(Icons.more_horiz), label: Text('Plus')),
                   ],
                   selected: {_page},
                   onSelectionChanged: (v) => setState(() => _page = v.first),
@@ -48,9 +50,11 @@ class _RemoteTabState extends State<RemoteTab> {
               ),
               if (_page == 0) const ShortcutsBar(),
               Expanded(
-                child: _page == 0
-                    ? _RemotePad(scale: scale.toDouble(), onKeyboard: widget.onKeyboard)
-                    : _NumberPad(scale: scale.toDouble()),
+                child: switch (_page) {
+                  0 => _RemotePad(scale: scale.toDouble(), onKeyboard: widget.onKeyboard),
+                  1 => _NumberPad(scale: scale.toDouble()),
+                  _ => _PlusPad(scale: scale.toDouble()),
+                },
               ),
             ],
           ),
@@ -237,6 +241,134 @@ class _NumberPad extends StatelessWidget {
             Rocker(label: 'VOL', scale: scale,
                 onUp: () => app.sendKey(TvKey.volumeUp), onDown: () => app.sendKey(TvKey.volumeDown)),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Touches de couleur, menus, lecture séparée et chaînes préférées.
+class _PlusPad extends StatelessWidget {
+  const _PlusPad({required this.scale});
+  final double scale;
+
+  Future<void> _ajouter(BuildContext context) async {
+    final nom = TextEditingController();
+    final numero = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Ajouter une chaîne'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nom, autofocus: true, decoration: InputDecoration(labelText: tr('Nom de la chaîne'))),
+            const SizedBox(height: 8),
+            TextField(
+              controller: numero,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+              decoration: InputDecoration(labelText: tr('Numéro')),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ajouter')),
+        ],
+      ),
+    );
+    final n = numero.text.trim();
+    if (ok != true || n.isEmpty) return;
+    await AppState.instance.garderChaine(nom.text.trim().isEmpty ? n : nom.text.trim(), n);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppState.instance;
+    Widget couleur(Color c, int touche, String nom) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: Semantics(
+              button: true,
+              label: tr(nom),
+              child: Material(
+                color: c,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => app.sendKey(touche),
+                  child: SizedBox(height: 44 * scale),
+                ),
+              ),
+            ),
+          ),
+        );
+    Widget rangee(List<(IconData, String, int)> touches) => Padding(
+          padding: EdgeInsets.symmetric(vertical: 9 * scale),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (final (icone, nom, touche) in touches)
+                TvButton(icon: icone, label: nom, size: 58 * scale, onPressed: () => app.sendKey(touche)),
+            ],
+          ),
+        );
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16 * scale, 8, 16 * scale, 24),
+      children: [
+        Row(children: [
+          couleur(const Color(0xFFD93A3A), TvKey.red, 'Rouge'),
+          couleur(const Color(0xFF2E9E4F), TvKey.green, 'Vert'),
+          couleur(const Color(0xFFE3B71F), TvKey.yellow, 'Jaune'),
+          couleur(const Color(0xFF2F62D9), TvKey.blue, 'Bleu'),
+        ]),
+        SizedBox(height: 8 * scale),
+        rangee(const [
+          (Icons.info_outline, 'Infos', TvKey.info),
+          (Icons.tune, 'Outils', TvKey.tools),
+          (Icons.view_list, 'Guide', TvKey.guide),
+          (Icons.logout, 'Quitter', TvKey.exit),
+        ]),
+        rangee(const [
+          (Icons.play_arrow, 'Lecture', TvKey.play),
+          (Icons.pause, 'Pause', TvKey.pause),
+          (Icons.stop, 'Stop', TvKey.stop),
+          (Icons.fiber_manual_record, 'Enregistrer', TvKey.record),
+        ]),
+        rangee(const [
+          (Icons.closed_caption_outlined, 'Sous-titres', TvKey.captions),
+          (Icons.list, 'Liste', TvKey.channelList),
+          (Icons.undo, 'Chaîne d\'avant', TvKey.lastChannel),
+          (Icons.input, 'Source', TvKey.input),
+        ]),
+        SizedBox(height: 10 * scale),
+        const Text('Mes chaînes', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        ListenableBuilder(
+          listenable: app,
+          builder: (context, _) => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final c in app.chaines)
+                InputChip(
+                  label: Text(c.nom == c.numero ? c.nom : '${c.numero} · ${c.nom}'),
+                  onPressed: () => app.allerChaine(c.numero),
+                  onDeleted: () => app.retirerChaine(c.numero),
+                ),
+              ActionChip(
+                avatar: const Icon(Icons.add, size: 18),
+                label: const Text('Ajouter une chaîne'),
+                onPressed: () => _ajouter(context),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Certaines touches n\'existent pas sur toutes les TV : elles ne font alors rien.',
+          style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
         ),
       ],
     );

@@ -3,7 +3,7 @@
 set -e
 PLIST="ios/Runner/Info.plist"
 plutil -replace CFBundleDisplayName -string "Fremote" "$PLIST"
-plutil -replace NSLocalNetworkUsageDescription -string "Fremote utilise le réseau local pour trouver et contrôler ta Google TV." "$PLIST"
+plutil -replace NSLocalNetworkUsageDescription -string "Fremote utilise le réseau local pour trouver et contrôler ta TV." "$PLIST"
 plutil -replace NSBonjourServices -json '["_androidtvremote2._tcp","_googlecast._tcp"]' "$PLIST"
 plutil -replace NSPhotoLibraryUsageDescription -string "Fremote affiche tes photos et vidéos pour les diffuser ou les envoyer sur la TV." "$PLIST"
 plutil -replace NSAppleMusicUsageDescription -string "Fremote lit ta musique pour la diffuser sur la TV." "$PLIST"

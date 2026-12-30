@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../protocol/autres_tv.dart';
 import '../services/vibre.dart';
 import '../services/app_state.dart';
 import '../services/models.dart';
@@ -77,11 +78,19 @@ class AppsTab extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: AppState.instance, builder: (context, _) => _contenu(context));
+
+  Widget _contenu(BuildContext context) {
     final app = AppState.instance;
+    final marque = app.active?.marque ?? MarqueTv.google;
+    // Samsung, LG, Roku, Fire TV : la TV donne elle-même la liste de ses apps.
+    final conn = app.connection;
+    final surTv = conn is AutreTv ? conn.catalogue : const <AppTv>[];
+    final android = marque == MarqueTv.google || marque == MarqueTv.fire;
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(
+        if (android) SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Row(
@@ -114,7 +123,16 @@ class AppsTab extends StatelessWidget {
             crossAxisSpacing: 14,
             childAspectRatio: 0.95,
             children: [
-              for (final a in app.apps)
+              for (final (i, a) in surTv.indexed)
+                _AppTile(
+                  app: TvApp(name: a.nom, link: 'app:${a.id}', color: _palette[i % _palette.length]),
+                  onTap: () {
+                    Vibre.lightImpact();
+                    app.launch('app:${a.id}');
+                  },
+                  onLongPress: () {},
+                ),
+              if (surTv.isEmpty) for (final a in app.apps)
                 _AppTile(
                   app: a,
                   onTap: () {
@@ -123,11 +141,11 @@ class AppsTab extends StatelessWidget {
                   },
                   onLongPress: () => _remove(context, a),
                 ),
-              _AddTile(onTap: () => _addApp(context)),
+              if (surTv.isEmpty) _AddTile(onTap: () => _addApp(context)),
             ],
           ),
         ),
-        SliverToBoxAdapter(
+        if (surTv.isEmpty) SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             child: Column(

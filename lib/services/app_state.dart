@@ -9,6 +9,9 @@ import 'package:flutter/widgets.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../protocol/adb.dart';
+import '../protocol/autres_tv.dart';
+import '../protocol/der.dart';
 import '../protocol/identity.dart';
 import '../protocol/keycodes.dart';
 import '../protocol/pairing.dart';
@@ -65,6 +68,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     Vibre.actif = _prefs.getBool('vibration') ?? true;
     if (active == null && tvs.isNotEmpty) activeId = tvs.first.id;
     apps = _liste('apps', TvApp.fromJson) ?? TvApp.defaults();
+    chaines = _liste('chaines', (j) => (nom: j['nom'] as String, numero: j['numero'] as String)) ?? [];
     final idJson = _prefs.getString('identity');
     if (idJson != null) {
       _identity = ClientIdentity.fromJson(
@@ -118,11 +122,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   // ---------- TV ----------
 
-  TvDevice addOrUpdateTv({required String name, required String host, int port = 6466}) {
+  TvDevice addOrUpdateTv({required String name, required String host, int port = 6466, MarqueTv? marque}) {
     final existing = tvs.where((t) => t.host == host).firstOrNull;
     if (existing != null) {
       existing.name = name;
       existing.port = port;
+      // L'adresse a changé de TV : l'ancienne association ne vaut plus.
+      if (marque != null && marque != existing.marque) {
+        existing.marque = marque;
+        existing.cle = '';
+        existing.paired = false;
+      }
       _saveTvs();
       notifyListeners();
       return existing;
@@ -132,6 +142,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       name: name,
       host: host,
       port: port,
+      marque: marque ?? MarqueTv.google,
     );
     tvs.add(tv);
     _saveTvs();
@@ -171,6 +182,43 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         host: tv.host, port: pairingPort, identity: id, clientName: deviceName);
     await session.start();
     return session;
+  }
+
+  Future<AutreTv> _autre(TvDevice tv) async {
+    AdbKey? cleAdb;
+    if (tv.marque == MarqueTv.fire) {
+      final k = rsaPrivateFromPkcs8Pem((await identity()).keyPem);
+      cleAdb = AdbKey(n: k.n, e: k.e, d: k.d);
+    }
+    return AutreTv.creer(tv.marque, host: tv.host, port: tv.port, cle: tv.cle, cleAdb: cleAdb);
+  }
+
+  /// Samsung, LG, Roku, Fire TV, Vizio : la TV demande l'accord (ou un code), puis Fremote s'en souvient.
+  /// [ouverte] reçoit la connexion en cours, pour pouvoir l'arrêter.
+  Future<void> associerAutre(TvDevice tv,
+      {required void Function(String) dire,
+      required Future<String?> Function() demanderCode,
+      required void Function(AutreTv) ouverte}) async {
+    _dropConnection();
+    tv.cle = '';
+    final c = await _autre(tv);
+    ouverte(c);
+    try {
+      await c.associer(dire, demanderCode).timeout(const Duration(seconds: 150));
+    } on PairingException {
+      rethrow;
+    } on Exception {
+      throw PairingException('Impossible de joindre la TV (${tv.host}). Vérifie qu\'elle est allumée et sur le même Wi‑Fi.');
+    } finally {
+      await c.close();
+    }
+    tv.cle = c.cle;
+    tv.paired = true;
+    activeId = tv.id;
+    status = ConnStatus.idle;
+    await _saveTvs();
+    notifyListeners();
+    await connect();
   }
 
   Future<void> finishPairing(TvDevice tv, PairingSession session, String code) async {
@@ -230,7 +278,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return false;
     }
 
-    if (!tv.paired || _identity == null) {
+    final google = tv.marque == MarqueTv.google;
+    if (!tv.paired || (google && _identity == null)) {
       status = ConnStatus.needsPairing;
       message = 'Appairage nécessaire';
       notifyListeners();
@@ -238,25 +287,39 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     // 2) Session sécurisée avec notre certificat
-    final c = tv.ancien
+    final c = !google
+        ? await _autre(tv)
+        : tv.ancien
         ? AncienneConnexion(host: tv.host, port: tv.port, identity: _identity!)
         : RemoteConnection(host: tv.host, port: tv.port, identity: _identity!);
     c.deviceName = deviceName;
-    c.onChanged = notifyListeners;
+    c.onChanged = () {
+      // La TV donne son adresse MAC : le bouton Marche pourra la réveiller.
+      if (c is AutreTv && c.macTv != null && activeId == tv.id && HorsWifi.instance.mac == null) {
+        unawaited(HorsWifi.instance.choisirMac(c.macTv));
+      }
+      notifyListeners();
+    };
     c.onImeRequest = () => keyboardRequests.add(null);
     c.onClosed = (e) {
       if (_conn != c) return;
       _conn = null;
       status = ConnStatus.idle;
-      message = 'Connexion perdue';
+      message = e is PairingException ? e.message : 'Connexion perdue';
       notifyListeners();
-      _scheduleReconnect();
+      if (e is! PairingException) _scheduleReconnect();
     };
     try {
       await c.connect();
     } catch (e) {
       await c.close();
       if (activeId != tv.id) return false;
+      if (e is PairingException) {
+        status = ConnStatus.needsPairing;
+        message = e.message;
+        notifyListeners();
+        return false;
+      }
       // L'appairage est conservé. Deux échecs très différents :
       // le certificat refusé (il faut réappairer) et la session fermée
       // aussitôt, qui veut presque toujours dire qu'une autre télécommande
@@ -288,6 +351,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return false;
     }
     _conn = c;
+    if (c is AutreTv) {
+      if (c.cle != tv.cle) {
+        tv.cle = c.cle;
+        unawaited(_saveTvs());
+      }
+      c.onChanged?.call();
+    }
     status = ConnStatus.connected;
     message = null;
     _armerInactivite();
@@ -313,7 +383,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void _armerInactivite() {
     _inactif?.cancel();
-    if (!partageAuto) return;
+    // Les autres marques acceptent plusieurs télécommandes : rien à rendre.
+    if (!partageAuto || active?.marque != MarqueTv.google) return;
     _inactif = Timer(const Duration(seconds: 60), () {
       if (!connected || enPause) return;
       _dropConnection();
@@ -557,6 +628,35 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _conn?.launch(link);
     _armerInactivite();
   }
+
+  // ---------- Chaînes préférées ----------
+
+  /// Nom et numéro : Fremote tape le numéro à ta place.
+  List<({String nom, String numero})> chaines = [];
+
+  Future<void> garderChaine(String nom, String numero) async {
+    chaines = [...chaines.where((c) => c.numero != numero), (nom: nom, numero: numero)]
+      ..sort((a, b) => int.parse(a.numero).compareTo(int.parse(b.numero)));
+    await _garderChaines();
+  }
+
+  Future<void> retirerChaine(String numero) async {
+    chaines = chaines.where((c) => c.numero != numero).toList();
+    await _garderChaines();
+  }
+
+  Future<void> _garderChaines() async {
+    notifyListeners();
+    await _prefs.setString('chaines', jsonEncode([for (final c in chaines) {'nom': c.nom, 'numero': c.numero}]));
+  }
+
+  Future<void> allerChaine(String numero) => _aLaSuite(() async {
+        for (final c in numero.split('')) {
+          await sendKey(TvKey.digit(int.parse(c)));
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+        await sendKey(TvKey.center);
+      });
 
   // ---------- Apps ----------
 

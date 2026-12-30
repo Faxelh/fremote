@@ -1,3 +1,10 @@
+Fremote 2.7.0
+- Fremote pilote maintenant en Wi‑Fi les TV Samsung (2016 et après), LG webOS, Roku, Fire TV et Vizio, en plus des Google TV et Android TV (Sony, TCL, Hisense, Smart…). Mes TV les trouve et les reconnaît toutes seules
+- Leurs apps apparaissent dans l'onglet Apps : un toucher les ouvre
+- Nouvelle page « Plus » : touches rouge, verte, jaune et bleue, Infos, Outils, Guide, Quitter, Lecture, Pause, Stop, Enregistrer
+- Mes chaînes : garde un nom et un numéro, Fremote tape le numéro à ta place
+- Le réveil par le réseau se règle tout seul quand la TV donne son adresse MAC
+
 Fremote 2.6.0
 - Box Android plus anciennes (comme la G96 Max) : Fremote reconnaît tout seul l'ancienne version de leur télécommande. Le code affiché sur la TV a alors 4 caractères au lieu de 6
 - Corrigé : « Erreur d'appairage (statut 0) »
