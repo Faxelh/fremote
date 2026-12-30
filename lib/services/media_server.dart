@@ -109,6 +109,8 @@ class MediaServer {
       final length = await file.length();
       res.headers.set(HttpHeaders.contentTypeHeader, mimeFor(file.path));
       res.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+      // Attendu par les lecteurs DLNA (Samsung).
+      res.headers.set('transferMode.dlna.org', mimeFor(file.path).startsWith('image') ? 'Interactive' : 'Streaming');
       var start = 0;
       var end = length - 1;
       final range = req.headers.value(HttpHeaders.rangeHeader);

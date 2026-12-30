@@ -1,3 +1,7 @@
+Fremote 2.12.0
+- Photos, vidéos et musiques du téléphone s'envoient aussi aux TV Samsung, LG, Roku et Fire TV, avec lecture, pause, stop et diaporama
+- Apps : une barre de recherche, sur ta liste, sur celles de la TV et sur les apps déjà prêtes
+
 Fremote 2.11.0
 - La télécommande tient enfin sur un seul écran : croix entourée d'Outils, Infos, Retour et Quitter, touches de couleur, volume, chaînes, Menu, Muet, Source, lecture, pause, stop, avance, retour et enregistrement
 - En haut, tu passes de la croix au pavé tactile ou aux chiffres ; Accueil et Marche restent toujours visibles

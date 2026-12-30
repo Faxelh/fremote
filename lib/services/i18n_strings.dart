@@ -2,6 +2,8 @@
 
 const translations = <String, Map<String, String>>{
   'en': {
+    'Rechercher une app': 'Search for an app',
+    'La TV a refusé ce fichier : format non pris en charge.': 'The TV refused this file: format not supported.',
     'Pavé tactile': 'Touchpad',
     'Avance rapide': 'Fast forward',
     'Retour rapide': 'Rewind',
@@ -684,6 +686,8 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ You have the latest version.',
   },
   'es': {
+    'Rechercher une app': 'Buscar una app',
+    'La TV a refusé ce fichier : format non pris en charge.': 'La TV rechazó este archivo: formato no compatible.',
     'Pavé tactile': 'Panel táctil',
     'Avance rapide': 'Avance rápido',
     'Retour rapide': 'Rebobinar',
@@ -1366,6 +1370,8 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ Tienes la última versión.',
   },
   'ru': {
+    'Rechercher une app': 'Найти приложение',
+    'La TV a refusé ce fichier : format non pris en charge.': 'ТВ отклонил файл: формат не поддерживается.',
     'Pavé tactile': 'Сенсорная панель',
     'Avance rapide': 'Вперёд',
     'Retour rapide': 'Назад',
@@ -2048,6 +2054,8 @@ const translations = <String, Map<String, String>>{
     '✅ Tu as la dernière version.': '✅ У вас последняя версия.',
   },
   'de': {
+    'Rechercher une app': 'App suchen',
+    'La TV a refusé ce fichier : format non pris en charge.': 'Der TV hat die Datei abgelehnt: Format nicht unterstützt.',
     'Pavé tactile': 'Touchpad',
     'Avance rapide': 'Vorspulen',
     'Retour rapide': 'Zurückspulen',

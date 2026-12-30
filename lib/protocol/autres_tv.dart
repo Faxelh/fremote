@@ -47,6 +47,14 @@ abstract class AutreTv extends RemoteConnection {
 
   void liberer();
 
+  /// Affiche une photo, une vidéo ou une musique que la TV vient chercher à [adresse]. Vizio passe par Cast.
+  Future<void> montrer(String adresse, String type, String titre) async =>
+      throw PairingException('Cette TV ne reçoit pas les photos et les vidéos de cette façon.');
+
+  /// Pendant la lecture : 'lire', 'pause' ou 'stop'.
+  void lecteur(String ordre) =>
+      sendKey(switch (ordre) { 'lire' => TvKey.play, 'pause' => TvKey.pause, _ => TvKey.stop });
+
   /// Demandé juste avant d'éteindre : la touche Marche rallumerait une TV en veille.
   Future<bool> estAllumee() async => isOn != false;
   void ouvrir(String id, {String? lien});
@@ -297,6 +305,49 @@ class SamsungTv extends AutreTv {
         'data': {'action_type': type, 'appId': id, 'metaTag': lien},
       });
 
+  // Photos et vidéos : le lecteur DLNA de la TV, sur sa propre porte.
+  int portDlna = 9197;
+
+  Future<void> _dlna(String action, String corps) async {
+    final client = _clientTv();
+    try {
+      final q = await client.postUrl(Uri.http('$host:$portDlna', '/upnp/control/AVTransport1'));
+      q.headers.set('Content-Type', 'text/xml; charset="utf-8"');
+      q.headers.set('SOAPACTION', '"urn:schemas-upnp-org:service:AVTransport:1#$action"');
+      q.add(utf8.encode('<?xml version="1.0" encoding="utf-8"?>'
+          '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+          '<s:Body><u:$action xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><InstanceID>0</InstanceID>$corps</u:$action></s:Body>'
+          '</s:Envelope>'));
+      final r = await q.close().timeout(const Duration(seconds: 8));
+      await r.drain<void>();
+      if (r.statusCode != 200) throw PairingException('La TV a refusé ce fichier : format non pris en charge.');
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static String fiche(String adresse, String type, String titre) {
+    const e = HtmlEscape(HtmlEscapeMode.element);
+    final classe = type.startsWith('image') ? 'imageItem.photo' : type.startsWith('audio') ? 'audioItem.musicTrack' : 'videoItem';
+    return '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="0" parentID="-1" restricted="1"><dc:title>${e.convert(titre)}</dc:title>'
+        '<upnp:class>object.item.$classe</upnp:class><res protocolInfo="http-get:*:$type:*">${e.convert(adresse)}</res></item></DIDL-Lite>';
+  }
+
+  @override
+  Future<void> montrer(String adresse, String type, String titre) async {
+    const e = HtmlEscape(HtmlEscapeMode.element);
+    await _dlna('SetAVTransportURI', '<CurrentURI>${e.convert(adresse)}</CurrentURI>'
+        '<CurrentURIMetaData>${e.convert(fiche(adresse, type, titre))}</CurrentURIMetaData>');
+    await _dlna('Play', '<Speed>1</Speed>');
+  }
+
+  @override
+  void lecteur(String ordre) {
+    final (action, corps) = switch (ordre) { 'lire' => ('Play', '<Speed>1</Speed>'), 'pause' => ('Pause', ''), _ => ('Stop', '') };
+    _dlna(action, corps).catchError((Object _) {});
+  }
+
   @override
   void liberer() {
     _ws?.close();
@@ -483,6 +534,24 @@ class LgTv extends AutreTv {
   }
 
   @override
+  Future<void> montrer(String adresse, String type, String titre) {
+    final fini = Completer<void>();
+    _demander('media.viewer/open', (r) {
+      if (fini.isCompleted) return;
+      r['returnValue'] == false
+          ? fini.completeError(PairingException('La TV a refusé ce fichier : format non pris en charge.'))
+          : fini.complete();
+    }, contenu: {'target': adresse, 'title': titre, 'description': '', 'mimeType': type, 'loop': false});
+    // Une erreur de webOS n'a pas de réponse : le silence veut dire non.
+    return fini.future.timeout(const Duration(seconds: 6),
+        onTimeout: () => throw PairingException('La TV a refusé ce fichier : format non pris en charge.'));
+  }
+
+  @override
+  void lecteur(String ordre) =>
+      _demander('media.controls/${switch (ordre) { 'lire' => 'play', 'pause' => 'pause', _ => 'stop' }}', null);
+
+  @override
   void liberer() {
     _boutons?.close();
     _ws?.close();
@@ -565,6 +634,23 @@ class RokuTv extends AutreTv {
 
   @override
   void ouvrir(String id, {String? lien}) => _poster('launch/${Uri.encodeComponent(id)}');
+
+  /// « Play on Roku », le lecteur fourni avec chaque Roku.
+  static String demandeLecture(String adresse, String type, String titre) {
+    final format = Uri.parse(adresse).path.split('.').last.toLowerCase();
+    return 'input/15985?${Uri(queryParameters: {
+          't': type.startsWith('image') ? 'p' : type.startsWith('audio') ? 'a' : 'v',
+          'u': adresse,
+          if (type.startsWith('video')) ...{'videoName': titre, 'videoFormat': format == 'm3u8' ? 'hls' : format == 'mkv' ? 'mkv' : 'mp4'},
+          if (type.startsWith('audio')) ...{'songname': titre, 'songformat': format},
+        }).query}';
+  }
+
+  @override
+  Future<void> montrer(String adresse, String type, String titre) async => _poster(demandeLecture(adresse, type, titre));
+
+  @override
+  void lecteur(String ordre) => sendKey(ordre == 'stop' ? TvKey.back : TvKey.playPause);
 
   @override
   void liberer() => _client.close(force: true);
@@ -663,6 +749,10 @@ class FireTv extends AutreTv {
     if (!RegExp(r'^[A-Za-z0-9._]+$').hasMatch(id)) return;
     _commande('monkey -p $id -c android.intent.category.LEANBACK_LAUNCHER -c android.intent.category.LAUNCHER 1');
   }
+
+  @override
+  Future<void> montrer(String adresse, String type, String titre) async =>
+      _commande('am start -a android.intent.action.VIEW -t $type -d \'${adresse.replaceAll('\'', '%27')}\'');
 
   @override
   void ouvrirLien(String lien) => _commande('am start -a android.intent.action.VIEW -d \'${lien.replaceAll('\'', '%27')}\'');

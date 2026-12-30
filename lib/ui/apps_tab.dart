@@ -10,8 +10,27 @@ import 'i18n_text.dart';
 import '../services/i18n.dart';
 import 'palette.dart';
 
-class AppsTab extends StatelessWidget {
+class AppsTab extends StatefulWidget {
   const AppsTab({super.key});
+
+  @override
+  State<AppsTab> createState() => _AppsTabState();
+}
+
+class _AppsTabState extends State<AppsTab> {
+  final _recherche = TextEditingController();
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
+  /// Majuscules, espaces et signes ne comptent pas : « youtube », « You Tube » et « disney+ » se trouvent.
+  bool _voulu(String nom) {
+    String net(String t) => t.toLowerCase().replaceAll(RegExp(r'[\s+.\-]'), '');
+    return net(nom).contains(net(_recherche.text));
+  }
 
   static const _palette = [
     0xFF4F8CFF, 0xFFE91E63, 0xFF00BFA5, 0xFFFF9800, 0xFF9C27B0, 0xFF607D8B,
@@ -118,6 +137,24 @@ class AppsTab extends StatelessWidget {
     final android = marque == MarqueTv.google || marque == MarqueTv.fire;
     return CustomScrollView(
       slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: TextField(
+              controller: _recherche,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: tr('Rechercher une app'),
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _recherche.text.isEmpty
+                    ? null
+                    : IconButton(icon: const Icon(Icons.clear), onPressed: () => setState(_recherche.clear)),
+                isDense: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+            ),
+          ),
+        ),
         if (android) SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -152,7 +189,7 @@ class AppsTab extends StatelessWidget {
             childAspectRatio: 1.75,
             children: [
               for (final (i, a) in surTv.indexed)
-                _AppTile(
+                if (_voulu(a.nom)) _AppTile(
                   app: TvApp(name: a.nom, link: 'app:${a.id}', color: _palette[i % _palette.length]),
                   onTap: () {
                     Vibre.lightImpact();
@@ -161,7 +198,7 @@ class AppsTab extends StatelessWidget {
                   onLongPress: () {},
                 ),
               if (surTv.isEmpty) for (final a in app.apps)
-                _AppTile(
+                if (_voulu(a.name)) _AppTile(
                   app: a,
                   onTap: () {
                     Vibre.lightImpact();
@@ -169,7 +206,7 @@ class AppsTab extends StatelessWidget {
                   },
                   onLongPress: () => _remove(context, a),
                 ),
-              if (surTv.isEmpty) _AddTile(onTap: () => _addApp(context)),
+              if (surTv.isEmpty && _recherche.text.isEmpty) _AddTile(onTap: () => _addApp(context)),
             ],
           ),
         ),
@@ -198,7 +235,7 @@ class AppsTab extends StatelessWidget {
               childAspectRatio: 1.75,
               children: [
                 for (final (nom, lien, couleur) in _connues)
-                  if (!app.apps.any((a) => a.link == lien || a.name == nom))
+                  if (_voulu(nom) && !app.apps.any((a) => a.link == lien || a.name == nom))
                     _AppTile(
                       app: TvApp(name: nom, link: lien, color: couleur),
                       onTap: () {

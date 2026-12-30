@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../protocol/autres_tv.dart';
 import '../protocol/cast.dart';
 import 'app_state.dart';
 import 'history_store.dart';
@@ -178,10 +179,25 @@ class CastService extends ChangeNotifier {
     }
   }
 
+  /// Samsung, LG, Roku et Fire TV ont leur propre lecteur ; les autres passent par Cast.
+  Future<AutreTv?> _autreTv() async {
+    final app = AppState.instance;
+    if (!const {MarqueTv.samsung, MarqueTv.lg, MarqueTv.roku, MarqueTv.fire}.contains(app.active?.marque)) return null;
+    if (!app.connected && !await app.connect()) throw CastException('TV non connectée');
+    final c = app.connection;
+    return c is AutreTv ? c : null;
+  }
+
+  AutreTv? get _directe {
+    final c = AppState.instance.connection;
+    return _client == null && c is AutreTv && c is! VizioTv ? c : null;
+  }
+
   Future<void> _playCurrent() async {
     final item = current;
     if (item == null) return;
-    final client = await _ensure();
+    final autre = await _autreTv();
+    final client = autre == null ? await _ensure() : null;
     String url;
     String mime;
     if (item.file != null) {
@@ -203,7 +219,20 @@ class CastService extends ChangeNotifier {
     duration = 0;
     playerState = 'BUFFERING';
     notifyListeners();
-    await client.load(
+    if (autre != null) {
+      try {
+        await autre.montrer(url, mime, item.title);
+      } catch (_) {
+        playerState = 'IDLE';
+        rethrow;
+      }
+      // Ces TV ne disent pas où elles en sont : Fremote suit sa propre montre.
+      playerState = 'PLAYING';
+      _statusAt = DateTime.now();
+      notifyListeners();
+      return;
+    }
+    await client!.load(
       url: url,
       contentType: mime,
       title: item.title,
@@ -220,6 +249,15 @@ class CastService extends ChangeNotifier {
   }
 
   void togglePlay() {
+    final autre = _directe;
+    if (autre != null) {
+      autre.lecteur(playing ? 'pause' : 'lire');
+      position = livePosition;
+      _statusAt = DateTime.now();
+      playerState = playing ? 'PAUSED' : 'PLAYING';
+      notifyListeners();
+      return;
+    }
     if (playing) {
       _client?.pause();
     } else {
@@ -228,6 +266,7 @@ class CastService extends ChangeNotifier {
   }
 
   void seekTo(double seconds) {
+    if (_directe != null) return; // ces TV gardent leur propre barre de lecture
     position = seconds;
     _statusAt = DateTime.now();
     _client?.seek(seconds);
@@ -328,6 +367,7 @@ class CastService extends ChangeNotifier {
     _slideshow?.cancel();
     _autoStop?.cancel();
     slideshow = false;
+    if (queue.isNotEmpty) _directe?.lecteur('stop');
     _client?.stopMedia();
     _client?.stopApp();
     _client?.close();

@@ -488,6 +488,31 @@ void main() {
     expect((lu.nom, lu.quand, lu.jours), ('Match', r, 7));
   });
 
+  test('photos et vidéos : demande Roku et lecteur Samsung', () async {
+    final d = Uri.parse('http://x/${RokuTv.demandeLecture('http://192.168.1.5:80/m/ab/Ma%20vid%C3%A9o.mp4', 'video/mp4', 'Été & mer')}');
+    expect(d.path, '/input/15985');
+    expect((d.queryParameters['t'], d.queryParameters['u'], d.queryParameters['videoName'], d.queryParameters['videoFormat']),
+        ('v', 'http://192.168.1.5:80/m/ab/Ma%20vid%C3%A9o.mp4', 'Été & mer', 'mp4'));
+
+    final recu = <(String?, String)>[];
+    var code = 200;
+    final tv = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    tv.listen((q) async {
+      recu.add((q.headers.value('SOAPACTION'), await utf8.decoder.bind(q).join()));
+      q.response.statusCode = code;
+      await q.response.close();
+    });
+    final c = SamsungTv(host: '127.0.0.1', port: 8002)..portDlna = tv.port;
+    await c.montrer('http://a/b.jpg?x=1&y=2', 'image/jpeg', 'Moi & <toi>');
+    expect(recu.map((r) => r.$1!.split('#').last), ['SetAVTransportURI"', 'Play"']);
+    expect(recu.first.$2, contains('<CurrentURI>http://a/b.jpg?x=1&amp;y=2</CurrentURI>'));
+    expect(recu.first.$2, contains('Moi &amp;amp; &amp;lt;toi&amp;gt;')); // une fiche XML dans du XML
+    expect(recu.first.$2, contains('imageItem.photo'));
+    code = 500;
+    await expectLater(c.montrer('http://a/b.xyz', 'video/mp4', ''), throwsA(isA<PairingException>()));
+    await tv.close(force: true);
+  });
+
   test('Fire TV : texte sans piège pour la commande', () {
     expect(FireTv.texteSimple('l\'été à Paris'), 'l\'\\\'\'ete%sa%sParis');
     expect(FireTv.texteSimple('été 😀'), 'ete%s');
