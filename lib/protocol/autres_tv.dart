@@ -46,6 +46,9 @@ abstract class AutreTv extends RemoteConnection {
   Future<void> associer(void Function(String) dire, Future<String?> Function() demanderCode) => connect();
 
   void liberer();
+
+  /// Demandé juste avant d'éteindre : la touche Marche rallumerait une TV en veille.
+  Future<bool> estAllumee() async => isOn != false;
   void ouvrir(String id, {String? lien});
   void ouvrirLien(String lien) {}
   Map<String, String> get secours => const {};
@@ -230,6 +233,16 @@ class SamsungTv extends AutreTv {
       if (d is Map) macTv = _mac(d['wifiMac']);
       onChanged?.call();
     } catch (_) {}
+  }
+
+  @override
+  Future<bool> estAllumee() async {
+    try {
+      final d = _objet(await _lire(Uri.http('$host:8001', '/api/v2/')))['device'];
+      return d is! Map || d['PowerState'] != 'standby';
+    } catch (_) {
+      return true;
+    }
   }
 
   void _dire(String methode, Map<String, Object?> contenu) {
@@ -517,6 +530,15 @@ class RokuTv extends AutreTv {
       catalogue = apps(xml);
       onChanged?.call();
     }).catchError((Object _) {}));
+  }
+
+  @override
+  Future<bool> estAllumee() async {
+    try {
+      return balise(await _lire(Uri.http('$host:$port', '/query/device-info')), 'power-mode') == 'PowerOn';
+    } catch (_) {
+      return false;
+    }
   }
 
   void _poster(String chemin) => enFile(() async {

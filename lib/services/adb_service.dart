@@ -244,6 +244,9 @@ class AdbService extends ChangeNotifier {
     }
   }
 
+  /// Une commande pour la TV déjà connectée.
+  Future<String> commande(String cmd) => _shell(cmd);
+
   Future<String> _shell(String cmd) async {
     if (!await connect()) throw AdbException(message ?? 'Non connecté');
     return _run(cmd);

@@ -20,6 +20,7 @@ import 'shortcuts_ui.dart';
 import 'update_ui.dart';
 import 'widgets.dart';
 import 'i18n_text.dart';
+import 'confort_screen.dart';
 import 'rappels_screen.dart';
 import '../services/rappels.dart';
 import '../services/i18n.dart';
@@ -184,6 +185,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       page = const HistoryScreen(bookmarks: true);
                     case 'hist':
                       page = const HistoryScreen();
+                    case 'conf':
+                      page = const ConfortScreen();
                     case 'rap':
                       page = const RappelsScreen();
                     case 'rac':
@@ -213,6 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const PopupMenuItem(value: 'tv', child: Text('Mes TV')),
                   PopupMenuItem(value: 'fav', child: Text('Favoris')),
                   PopupMenuItem(value: 'hist', child: Text('Historique')),
+                  const PopupMenuItem(value: 'conf', child: Text('Confort')),
                   if (Rappels.possible) PopupMenuItem(value: 'rap', child: Text('Rappels')),
                   PopupMenuItem(value: 'rac', child: Text('Raccourcis')),
                   PopupMenuItem(value: 'set', child: Text('Réglages')),
@@ -226,6 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Column(
             children: [
               StatusBanner(onPair: _pairActive, onAddTv: _openDevices),
+              const ConfortBar(),
               Expanded(
                 child: Center(
                   child: ConstrainedBox(

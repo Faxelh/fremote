@@ -1,3 +1,12 @@
+Fremote 2.9.0
+- Confort, une nouvelle page (menu, ou onglet Remote › Plus) avec six aides
+- Couper la pub : le son revient tout seul après 30 secondes à 5 minutes
+- Éteindre plus tard : le son baisse doucement, puis la TV s'éteint
+- Zapping automatique : la chaîne change toutes les 8 secondes, « Rester ici » quand un programme te plaît
+- Volume maximum : le son redescend tout seul s'il est trop fort, tout le temps ou seulement la nuit (Google TV et LG)
+- Mode facile : de très gros boutons, pour les parents, les grands-parents et les enfants
+- Télécommande d'invité : un ami scanne un code et pilote la TV depuis son navigateur, sans rien installer
+
 Fremote 2.8.0
 - Rappels : un match, un film, une série, une fois, chaque jour ou chaque semaine. Ton téléphone te prévient à l'heure, même quand Fremote est fermé
 - L'Assistant ouvre aussi les apps des TV Samsung, LG, Roku et Fire TV, et y écrit ce que tu dictes

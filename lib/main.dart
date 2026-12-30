@@ -2,8 +2,10 @@ import 'package:flutter/material.dart' hide Text;
 
 import 'services/app_state.dart';
 import 'services/appearance.dart';
+import 'services/confort.dart';
 import 'services/i18n.dart';
 import 'services/shortcuts.dart';
+import 'ui/confort_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/i18n_text.dart';
 
@@ -13,6 +15,7 @@ Future<void> main() async {
   await AppearanceService.instance.load();
   await Raccourcis.instance.charger();
   await AppState.instance.init();
+  await Confort.instance.charger();
   runApp(const FremoteApp());
 }
 
@@ -40,7 +43,10 @@ class FremoteApp extends StatelessWidget {
             child: LocaleScope(child: child ?? const SizedBox()),
           );
         },
-        home: const HomeScreen(),
+        home: ListenableBuilder(
+          listenable: Confort.instance,
+          builder: (context, _) => Confort.instance.facile ? const ModeFacile() : const HomeScreen(),
+        ),
       ),
     );
   }

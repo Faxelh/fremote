@@ -379,12 +379,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// l'autre téléphone peut prendre la suite, et le premier se reconnecte
   /// de lui-même dès qu'on appuie sur une touche.
   bool partageAuto = true;
+
+  /// Le volume maximum doit entendre la TV en permanence.
+  bool garderLiaison = false;
   Timer? _inactif;
 
   void _armerInactivite() {
     _inactif?.cancel();
     // Les autres marques acceptent plusieurs télécommandes : rien à rendre.
-    if (!partageAuto || active?.marque != MarqueTv.google) return;
+    if (!partageAuto || garderLiaison || active?.marque != MarqueTv.google) return;
     _inactif = Timer(const Duration(seconds: 60), () {
       if (!connected || enPause) return;
       _dropConnection();

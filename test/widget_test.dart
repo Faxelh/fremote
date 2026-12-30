@@ -7,6 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fremote/protocol/adb.dart';
 import 'package:fremote/protocol/autres_tv.dart';
+import 'package:fremote/services/confort.dart';
+import 'package:fremote/services/invite.dart';
+import 'package:fremote/services/qr.dart';
 import 'package:fremote/services/rappels.dart';
 import 'package:fremote/protocol/der.dart';
 import 'package:fremote/protocol/identity.dart';
@@ -379,6 +382,42 @@ void main() {
     await souffler();
     expect(perte, isA<PairingException>());
     await tv.close(force: true);
+  });
+
+  test('QR : identique au modèle relu par un vrai lecteur', () {
+    final lignes = qr('http://192.168.1.20:49152/a1b2c3d4e5')
+        .map((l) => int.parse(l.map((c) => c ? '1' : '0').join(), radix: 2).toRadixString(16));
+    expect(lignes.join(' '),
+        '1fc44437f 104888b41 17522215d 17499965d 17499965d 104777341 1fd55557f 1222900 1df111fc4 33bbbc6d 6e777d41 83ddd81a 97666841 1696668e5 bf888c9b 1f1a22ffa 104d11c63 f8fbbc65 19e777c4b 159dddeca 197a6686b 62666869 154c8807f b1a22aaa 127d11ff8 17bbd1f 1fdb7735f 1055ddb1a 175a679fb 174e66a9b 175088391 105a23dfa 1fdd10d23');
+  });
+
+  test('invité : secret exigé, seules les touches prévues passent', () async {
+    final presses = <int>[];
+    final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    s.listen((q) => Invite.repondre(q, 'secret', (t) async => presses.add(t)));
+    final client = HttpClient();
+    Future<int> appel(String methode, String chemin) async {
+      final r = await (await client.openUrl(methode, Uri.parse('http://127.0.0.1:${s.port}$chemin'))).close();
+      await r.drain<void>();
+      return r.statusCode;
+    }
+
+    expect(await appel('GET', '/secret'), 200);
+    expect(await appel('POST', '/secret/plus'), 204);
+    expect(await appel('POST', '/autre/plus'), 404);
+    expect(await appel('POST', '/secret/pirate'), 404);
+    expect(await appel('GET', '/secret/marche'), 404);
+    expect(presses, [TvKey.volumeUp]);
+    expect(Invite.page(), isNot(contains('null')));
+    client.close(force: true);
+    await s.close(force: true);
+  });
+
+  test('volume maximum : pourcentage et heures de nuit', () {
+    int? l(int plafond, bool nuit, int heure, [int max = 60]) =>
+        Confort.limite(plafond: plafond, seulementNuit: nuit, max: max, t: DateTime(2026, 12, 30, heure));
+    expect([l(0, false, 12), l(30, false, 12), l(30, true, 12), l(30, true, 22), l(30, true, 6), l(30, false, 12, 0)],
+        [null, 18, null, 18, 18, null]);
   });
 
   test('rappels : prochaine sonnerie', () {

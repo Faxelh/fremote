@@ -8,7 +8,9 @@ import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
 import '../services/assistant.dart';
 import '../services/i18n.dart';
+import '../services/confort.dart';
 import '../services/rappels.dart';
+import 'confort_screen.dart';
 import 'i18n_text.dart';
 import 'rappels_screen.dart';
 import 'shortcuts_ui.dart';
@@ -344,7 +346,20 @@ class _PlusPad extends StatelessWidget {
           (Icons.undo, 'Chaîne d\'avant', TvKey.lastChannel),
           (Icons.input, 'Source', TvKey.input),
         ]),
-        SizedBox(height: 10 * scale),
+        SizedBox(height: 6 * scale),
+        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+          ActionChip(
+            avatar: const Icon(Icons.volume_off, size: 18),
+            label: const Text('Couper la pub'),
+            onPressed: () => Confort.instance.couperPub(60),
+          ),
+          ActionChip(
+            avatar: const Icon(Icons.auto_awesome, size: 18),
+            label: const Text('Confort'),
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ConfortScreen())),
+          ),
+        ]),
+        SizedBox(height: 14 * scale),
         const Text('Mes chaînes', style: TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         ListenableBuilder(
