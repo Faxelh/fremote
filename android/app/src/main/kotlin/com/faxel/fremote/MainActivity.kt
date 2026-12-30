@@ -16,6 +16,7 @@ class MainActivity : FlutterActivity() {
     private var system: MethodChannel? = null
     private var initialAction: String? = null
     private var horsWifi: HorsWifi? = null
+    private var notificationsDemandees: MethodChannel.Result? = null
 
     /** Les boutons de volume du téléphone pilotent la TV (réglé depuis Fremote). */
     private var volumeKeysToTv = false
@@ -27,6 +28,36 @@ class MainActivity : FlutterActivity() {
         AdbBridge(messenger)
         horsWifi?.fermer()
         horsWifi = HorsWifi(this, messenger)
+
+        // Rappels de programme
+        MethodChannel(messenger, "fremote/rappels").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "autoriser" -> {
+                    if (Build.VERSION.SDK_INT < 33 ||
+                        checkSelfPermission(NOTIFIER) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        result.success(true)
+                    } else {
+                        notificationsDemandees?.success(false)
+                        notificationsDemandees = result
+                        requestPermissions(arrayOf(NOTIFIER), DEMANDE_RAPPELS)
+                    }
+                }
+                "programmer" -> {
+                    Rappels.programmer(
+                        this, call.argument<Number>("id")!!.toInt(), call.argument<String>("titre")!!,
+                        call.argument<String>("texte")!!, call.argument<Number>("quand")!!.toLong(),
+                        call.argument<Number>("jours")!!.toInt(),
+                    )
+                    result.success(null)
+                }
+                "annuler" -> {
+                    Rappels.annuler(this, (call.arguments as Number).toInt())
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         // Raccourcis et widget d'écran d'accueil
         val ch = MethodChannel(messenger, "fremote/actions")
@@ -130,6 +161,9 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        const val NOTIFIER = "android.permission.POST_NOTIFICATIONS"
+        const val DEMANDE_RAPPELS = 7841
+
         /** Suffixes des alias d'icône déclarés dans le manifeste. */
         val ICONS = listOf("Original", "Nuit", "Corail", "Foret", "Violet", "Minimal")
     }
@@ -137,6 +171,10 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == HorsWifi.DEMANDE) horsWifi?.permissionRepondue()
+        if (requestCode == DEMANDE_RAPPELS) {
+            notificationsDemandees?.success(grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            notificationsDemandees = null
+        }
         if (requestCode == HorsWifi.DEMANDE_BLE) horsWifi?.permissionBleRepondue()
     }
 

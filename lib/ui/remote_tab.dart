@@ -8,7 +8,9 @@ import '../protocol/keycodes.dart';
 import '../services/app_state.dart';
 import '../services/assistant.dart';
 import '../services/i18n.dart';
+import '../services/rappels.dart';
 import 'i18n_text.dart';
+import 'rappels_screen.dart';
 import 'shortcuts_ui.dart';
 import 'widgets.dart';
 import 'palette.dart';
@@ -362,6 +364,13 @@ class _PlusPad extends StatelessWidget {
                 label: const Text('Ajouter une chaîne'),
                 onPressed: () => _ajouter(context),
               ),
+              if (Rappels.possible)
+                ActionChip(
+                  avatar: const Icon(Icons.notifications_none, size: 18),
+                  label: const Text('Rappels'),
+                  onPressed: () =>
+                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const RappelsScreen())),
+                ),
             ],
           ),
         ),

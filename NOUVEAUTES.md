@@ -1,3 +1,8 @@
+Fremote 2.8.0
+- Rappels : un match, un film, une série, une fois, chaque jour ou chaque semaine. Ton téléphone te prévient à l'heure, même quand Fremote est fermé
+- L'Assistant ouvre aussi les apps des TV Samsung, LG, Roku et Fire TV, et y écrit ce que tu dictes
+- Ajouter une app : Hulu, Max, Sling, Spectrum, TED, Tubi, Pluto TV, Molotov, ARTE et d'autres déjà proposées
+
 Fremote 2.7.0
 - Fremote pilote maintenant en Wi‑Fi les TV Samsung (2016 et après), LG webOS, Roku, Fire TV et Vizio, en plus des Google TV et Android TV (Sony, TCL, Hisense, Smart…). Mes TV les trouve et les reconnaît toutes seules
 - Leurs apps apparaissent dans l'onglet Apps : un toucher les ouvre

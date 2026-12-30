@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.TRANSMIT_IR"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-feature android:name="android.hardware.consumerir" android:required="false"/>
     <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
@@ -134,6 +136,14 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/fremote_widget_info"/>
+        </receiver>
+
+        <!-- Rappels de programme, reposés après un redémarrage ou une mise à jour -->
+        <receiver android:name=".RappelReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
         </receiver>
 
         <!-- Mises à jour intégrées : partage de l'APK téléchargé avec l'installateur -->

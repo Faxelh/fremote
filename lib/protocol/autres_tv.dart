@@ -46,7 +46,7 @@ abstract class AutreTv extends RemoteConnection {
   Future<void> associer(void Function(String) dire, Future<String?> Function() demanderCode) => connect();
 
   void liberer();
-  void ouvrir(String id);
+  void ouvrir(String id, {String? lien});
   void ouvrirLien(String lien) {}
   Map<String, String> get secours => const {};
 
@@ -80,7 +80,7 @@ abstract class AutreTv extends RemoteConnection {
     final nom = nomDuLien(link);
     final id = nom == null ? null : trouver(nom, catalogue) ?? secours[nom];
     if (id != null) {
-      ouvrir(id);
+      ouvrir(id, lien: link);
     } else {
       ouvrirLien(link);
     }
@@ -271,7 +271,7 @@ class SamsungTv extends AutreTv {
   void sendText(String text) => _ecrire(_texte + text);
 
   @override
-  void ouvrir(String id) => _lancer(id, id.startsWith('org.') ? 'NATIVE_LAUNCH' : 'DEEP_LINK', '');
+  void ouvrir(String id, {String? lien}) => _lancer(id, id.startsWith('org.') ? 'NATIVE_LAUNCH' : 'DEEP_LINK', '');
 
   @override
   void ouvrirLien(String lien) {
@@ -458,7 +458,11 @@ class LgTv extends AutreTv {
       _demander('com.webos.service.ime/insertText', null, contenu: {'text': text, 'replace': 0});
 
   @override
-  void ouvrir(String id) => _demander('system.launcher/launch', null, contenu: {'id': id});
+  void ouvrir(String id, {String? lien}) => _demander('system.launcher/launch', null, contenu: {
+        'id': id,
+        // YouTube sait ouvrir une recherche ou une vidéo précise.
+        if (lien != null && lien.contains('youtube.com/') && lien.contains('?')) 'params': {'contentTarget': lien},
+      });
 
   @override
   void ouvrirLien(String lien) {
@@ -538,7 +542,7 @@ class RokuTv extends AutreTv {
   }
 
   @override
-  void ouvrir(String id) => _poster('launch/${Uri.encodeComponent(id)}');
+  void ouvrir(String id, {String? lien}) => _poster('launch/${Uri.encodeComponent(id)}');
 
   @override
   void liberer() => _client.close(force: true);
@@ -632,7 +636,8 @@ class FireTv extends AutreTv {
   }
 
   @override
-  void ouvrir(String id) {
+  void ouvrir(String id, {String? lien}) {
+    if (lien != null && lien.contains('?')) return ouvrirLien(lien);
     if (!RegExp(r'^[A-Za-z0-9._]+$').hasMatch(id)) return;
     _commande('monkey -p $id -c android.intent.category.LEANBACK_LAUNCHER -c android.intent.category.LAUNCHER 1');
   }
@@ -723,7 +728,7 @@ class VizioTv extends AutreTv {
   @override
   void sendText(String text) {}
   @override
-  void ouvrir(String id) {}
+  void ouvrir(String id, {String? lien}) {}
   @override
   void liberer() => _client.close(force: true);
 }

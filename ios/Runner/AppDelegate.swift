@@ -3,6 +3,7 @@ import CoreBluetooth
 import Flutter
 import MediaPlayer
 import UIKit
+import UserNotifications
 
 /// Boutons de volume de l'iPhone → volume de la TV.
 /// iOS ne donne pas les touches aux apps : on surveille le volume de sortie,
@@ -469,6 +470,51 @@ final class TelecommandeBle: NSObject, CBPeripheralManagerDelegate {
         }
       }
 
+      // Rappels de programme.
+      UNUserNotificationCenter.current().delegate = self
+      let rappels = FlutterMethodChannel(name: "fremote/rappels", binaryMessenger: messenger)
+      rappels.setMethodCallHandler { call, result in
+        let centre = UNUserNotificationCenter.current()
+        switch call.method {
+        case "autoriser":
+          centre.requestAuthorization(options: [.alert, .sound]) { ok, _ in
+            DispatchQueue.main.async { result(ok) }
+          }
+        case "programmer":
+          let d = call.arguments as? [String: Any] ?? [:]
+          let contenu = UNMutableNotificationContent()
+          contenu.title = d["titre"] as? String ?? "Fremote"
+          contenu.body = d["texte"] as? String ?? ""
+          contenu.sound = .default
+          let ms = (d["quand"] as? NSNumber)?.doubleValue ?? 0
+          let date = Date(timeIntervalSince1970: ms / 1000)
+          let jours = (d["jours"] as? NSNumber)?.intValue ?? 0
+          let parts: Set<Calendar.Component>
+          switch jours {
+          case 1: parts = [.hour, .minute]
+          case 7: parts = [.weekday, .hour, .minute]
+          default: parts = [.year, .month, .day, .hour, .minute]
+          }
+          let moment = Calendar.current.dateComponents(parts, from: date)
+          let declencheur = UNCalendarNotificationTrigger(dateMatching: moment, repeats: jours > 0)
+          let id = "rappel-\((d["id"] as? NSNumber)?.intValue ?? 0)"
+          centre.add(UNNotificationRequest(identifier: id, content: contenu, trigger: declencheur)) { erreur in
+            DispatchQueue.main.async {
+              if let erreur = erreur {
+                result(FlutterError(code: "rappel", message: erreur.localizedDescription, details: nil))
+              } else {
+                result(nil)
+              }
+            }
+          }
+        case "annuler":
+          let id = "rappel-\((call.arguments as? NSNumber)?.intValue ?? 0)"
+          centre.removePendingNotificationRequests(withIdentifiers: [id])
+          result(nil)
+        default: result(FlutterMethodNotImplemented)
+        }
+      }
+
       // Boutons de volume de l'iPhone → TV.
       let system = FlutterMethodChannel(name: "fremote/system", binaryMessenger: messenger)
       volumeKeys.onKey = { [weak system] direction in
@@ -494,6 +540,15 @@ final class TelecommandeBle: NSObject, CBPeripheralManagerDelegate {
     }
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// Fremote ouvert : le rappel s'affiche quand même.
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    completionHandler([.alert, .sound])
   }
 
   override func applicationWillResignActive(_ application: UIApplication) {

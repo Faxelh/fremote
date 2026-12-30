@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fremote/protocol/adb.dart';
 import 'package:fremote/protocol/autres_tv.dart';
+import 'package:fremote/services/rappels.dart';
 import 'package:fremote/protocol/der.dart';
 import 'package:fremote/protocol/identity.dart';
 import 'package:fremote/protocol/pairing.dart';
@@ -378,6 +379,18 @@ void main() {
     await souffler();
     expect(perte, isA<PairingException>());
     await tv.close(force: true);
+  });
+
+  test('rappels : prochaine sonnerie', () {
+    final r = DateTime(2026, 12, 28, 20, 30);
+    final t = DateTime(2026, 12, 30, 21);
+    Rappel de(int jours) => Rappel(id: 1, nom: 'Match', quand: r, jours: jours);
+    expect(de(0).prochain(t), isNull);
+    expect(de(0).prochain(DateTime(2026, 12, 28, 20)), r);
+    expect(de(1).prochain(t), DateTime(2026, 12, 31, 20, 30));
+    expect(de(7).prochain(t), DateTime(2027, 1, 4, 20, 30));
+    final lu = Rappel.fromJson(jsonDecode(jsonEncode(de(7))) as Map<String, dynamic>);
+    expect((lu.nom, lu.quand, lu.jours), ('Match', r, 7));
   });
 
   test('Fire TV : texte sans piège pour la commande', () {

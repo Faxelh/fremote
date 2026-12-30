@@ -17,6 +17,16 @@ class AppsTab extends StatelessWidget {
     0xFF4F8CFF, 0xFFE91E63, 0xFF00BFA5, 0xFFFF9800, 0xFF9C27B0, 0xFF607D8B,
   ];
 
+  /// Apps connues : un toucher remplit le nom et le lien.
+  static const _connues = [
+    ('Hulu', 'https://www.hulu.com'), ('Max', 'https://play.max.com'), ('Sling', 'https://watch.sling.com'),
+    ('Spectrum TV', 'https://watch.spectrum.net'), ('The Roku Channel', 'https://therokuchannel.roku.com'),
+    ('TED', 'https://www.ted.com'), ('Tubi', 'https://tubitv.com'), ('Pluto TV', 'https://pluto.tv'),
+    ('Apple TV', 'https://tv.apple.com'), ('Paramount+', 'https://www.paramountplus.com'), ('Crunchyroll', 'https://www.crunchyroll.com'),
+    ('Dailymotion', 'https://www.dailymotion.com'), ('Deezer', 'https://www.deezer.com'), ('ARTE', 'https://www.arte.tv'),
+    ('France.tv', 'https://www.france.tv'), ('Molotov', 'https://www.molotov.tv'), ('RMC BFM Play', 'https://www.rmcbfmplay.com'), //
+  ];
+
   Future<void> _addApp(BuildContext context) async {
     final name = TextEditingController();
     final link = TextEditingController();
@@ -24,9 +34,24 @@ class AppsTab extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Ajouter une app'),
-        content: Column(
+        content: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final (nom, lien) in _connues)
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(nom),
+                    onPressed: () {
+                      name.text = nom;
+                      link.text = lien;
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
             TextField(
               controller: name,
               decoration: InputDecoration(labelText: tr('Nom (ex. Canal+)')),
@@ -46,7 +71,7 @@ class AppsTab extends StatelessWidget {
               style: TextStyle(fontSize: 12),
             ),
           ],
-        ),
+        )),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ajouter')),

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../protocol/autres_tv.dart';
 import '../protocol/keycodes.dart';
 import 'adb_service.dart';
 import 'app_state.dart';
@@ -203,8 +204,11 @@ class AssistantService extends ChangeNotifier {
       } else {
         // Sinon : recherche Google TV avec la phrase.
         final q = _after(s, _searchWords) ?? phrase.trim();
-        await keys(TvKey.search);
-        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        // Samsung, LG, Fire TV… : le texte va dans la recherche déjà ouverte à l'écran.
+        if (app.connection is! AutreTv) {
+          await keys(TvKey.search);
+          await Future<void>.delayed(const Duration(milliseconds: 1500));
+        }
         await app.sendText(q);
         await Future<void>.delayed(const Duration(milliseconds: 300));
         await keys(TvKey.enter);
@@ -218,6 +222,16 @@ class AssistantService extends ChangeNotifier {
   /// Ouvre une app nommée dans la phrase (lanceur Fremote ou apps de la TV).
   Future<String?> _openApp(String s) async {
     final app = AppState.instance;
+    final conn = app.connection;
+    if (conn is AutreTv) {
+      // Le nom le plus long d'abord : « YouTube Kids » avant « YouTube ».
+      for (final a in [...conn.catalogue]..sort((a, b) => b.nom.length - a.nom.length)) {
+        if (a.nom.length > 1 && s.contains(_norm(a.nom))) {
+          await app.launch('app:${a.id}');
+          return a.nom;
+        }
+      }
+    }
     for (final a in app.apps) {
       if (s.contains(_norm(a.name))) {
         await app.launch(a.link);
