@@ -16,6 +16,7 @@ import '../protocol/identity.dart';
 import '../protocol/keycodes.dart';
 import '../protocol/pairing.dart';
 import '../protocol/remote.dart';
+import '../protocol/whale_tv.dart';
 import 'vibre.dart';
 import 'hors_wifi.dart';
 import 'models.dart';
@@ -317,9 +318,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // 1) La TV répond-elle sur le réseau ?
     await Reseau.versTv();
     try {
-      final probe = await Socket.connect(tv.host, tv.port,
-          timeout: const Duration(seconds: 4));
-      probe.destroy();
+      if (!await _repond(tv, 4000)) throw const SocketException('TV injoignable');
     } catch (_) {
       status = ConnStatus.unreachable;
       _injoignable = DateTime.now();
@@ -527,16 +526,24 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   DateTime _dernierEssai = DateTime(2000);
   DateTime _injoignable = DateTime(2000);
 
-  /// La TV répond-elle sur le réseau, là, maintenant ?
-  Future<bool> tvRepond({int ms = 900}) async {
-    final tv = active;
-    if (tv == null) return false;
+  /// Whale OS change de porte à chaque démarrage : on lui demande sa fiche au lieu de frapper à la même.
+  Future<bool> _repond(TvDevice tv, int ms) async {
     try {
+      if (tv.marque == MarqueTv.whale) {
+        return await WhaleTv.trouver(tv.host, ancien: tv.cle).timeout(Duration(milliseconds: ms)) != null;
+      }
       (await Socket.connect(tv.host, tv.port, timeout: Duration(milliseconds: ms))).destroy();
       return true;
     } catch (_) {
       return false;
     }
+  }
+
+  /// La TV répond-elle sur le réseau, là, maintenant ?
+  Future<bool> tvRepond({int ms = 900}) async {
+    final tv = active;
+    if (tv == null) return false;
+    return _repond(tv, ms);
   }
 
   /// Se reconnecte seulement si la TV répond vite. Une TV injoignable il y a

@@ -1,3 +1,8 @@
+Fremote 2.15.0
+- TV sous Whale OS (Smart Technology et d'autres marques) : Fremote les trouve et les pilote en Wi‑Fi, sans code. Touches, volume, texte, source, menu, photos et vidéos ; YouTube et Netflix si la TV l'accepte
+- Une TV Whale OS enregistrée par erreur comme Android TV est reconnue toute seule
+- Adresse IP : Fremote prévient que la longue adresse avec des « : » ne sert pas
+
 Fremote 2.14.0
 - « Impossible de joindre la TV » : Fremote cherche maintenant ce qui bloque et te dit quoi faire
 - Box Android sans le service de télécommande de Google : Fremote les commande par le débogage ADB dès qu'il est activé, ou en Bluetooth

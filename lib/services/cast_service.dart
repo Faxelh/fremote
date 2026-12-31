@@ -182,7 +182,7 @@ class CastService extends ChangeNotifier {
   /// Samsung, LG, Roku et Fire TV ont leur propre lecteur ; les autres passent par Cast.
   Future<AutreTv?> _autreTv() async {
     final app = AppState.instance;
-    if (!const {MarqueTv.samsung, MarqueTv.lg, MarqueTv.roku, MarqueTv.fire, MarqueTv.box}.contains(app.active?.marque)) return null;
+    if (!const {MarqueTv.samsung, MarqueTv.lg, MarqueTv.roku, MarqueTv.fire, MarqueTv.box, MarqueTv.whale}.contains(app.active?.marque)) return null;
     if (!app.connected && !await app.connect()) throw CastException('TV non connectée');
     final c = app.connection;
     return c is AutreTv ? c : null;

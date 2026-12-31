@@ -9,6 +9,7 @@ import 'identity.dart';
 import 'keycodes.dart';
 import 'pairing.dart';
 import 'remote.dart';
+import 'whale_tv.dart';
 
 enum MarqueTv {
   google('Google TV / Android TV', 6466),
@@ -17,7 +18,8 @@ enum MarqueTv {
   roku('Roku', 8060),
   fire('Fire TV', 5555),
   vizio('Vizio', 7345),
-  box('Box Android', 5555);
+  box('Box Android', 5555),
+  whale('Whale OS', 1900);
 
   const MarqueTv(this.nom, this.port);
   final String nom;
@@ -133,6 +135,7 @@ abstract class AutreTv extends RemoteConnection {
         MarqueTv.roku => RokuTv(host: host, port: port),
         MarqueTv.fire => FireTv(host: host, port: port, cleAdb: cleAdb!),
         MarqueTv.box => BoxAndroid(host: host, port: port, cleAdb: cleAdb!),
+        MarqueTv.whale => WhaleTv(host: host, port: port, cle: cle),
         MarqueTv.vizio => VizioTv(host: host, port: port, cle: cle),
         MarqueTv.google => throw ArgumentError('Google TV'),
       };

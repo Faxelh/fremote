@@ -72,6 +72,11 @@ class _DevicesScreenState extends State<DevicesScreen> {
               'Sur la TV : Paramètres › Réseau et Internet › ton Wi‑Fi › Adresse IP.',
               style: TextStyle(fontSize: 12),
             ),
+            const SizedBox(height: 6),
+            const Text(
+              'La TV affiche une longue adresse avec des « : » ? Elle ne sert pas ici : ferme et touche Balayer le Wi‑Fi.',
+              style: TextStyle(fontSize: 12),
+            ),
           ],
         ),
         actions: [
@@ -243,7 +248,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                         ),
                         title: Text('Recherche des TV…'),
                         subtitle: Text(
-                            'Google TV, Android TV, Samsung, LG, Roku, Fire TV et Vizio. Le téléphone et la TV doivent être sur le même Wi‑Fi.'),
+                            'Google TV, Android TV, Samsung, LG, Roku, Fire TV, Vizio et Whale OS. Le téléphone et la TV doivent être sur le même Wi‑Fi.'),
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),

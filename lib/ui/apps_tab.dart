@@ -180,6 +180,13 @@ class _AppsTabState extends State<AppsTab> {
             ),
           ),
         ),
+        if (marque == MarqueTv.whale) const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Text('Sur Whale OS, seuls YouTube et Netflix peuvent s\'ouvrir d\'ici. Pour les autres, passe par l\'accueil de la TV.',
+                style: TextStyle(fontSize: 13)),
+          ),
+        ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           sliver: SliverGrid.extent(

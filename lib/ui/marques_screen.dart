@@ -21,6 +21,9 @@ class _Marque {
 const _google = 'Allume la TV et garde‑la sur le même Wi‑Fi que cet appareil. Un code s\'affichera sur l\'écran : tu le recopies ici.';
 const _infrarouge = 'Les modèles sous Google TV ou Android TV se trouvent ici. Les autres se pilotent en infrarouge, avec un téléphone Android qui en a un.';
 
+const _whale = 'TV sous Whale OS, allumée et sur le même Wi‑Fi. Fremote la trouve seul, sans code. Ne recopie pas l\'adresse avec des « : » affichée par la TV : si besoin, touche Balayer le Wi‑Fi.';
+const _smart = 'Google TV ou Whale OS : garde la TV allumée sur le même Wi‑Fi, Fremote la trouve seul. Ne recopie pas l\'adresse avec des « : » affichée par la TV : si besoin, touche Balayer le Wi‑Fi. Les autres modèles se pilotent en infrarouge, avec un téléphone Android qui en a un.';
+
 const _marques = [
   _Marque('SAMSUNG', Color(0xFF1428A0), {MarqueTv.samsung},
       'TV de 2016 ou plus récente, allumée et sur le même Wi‑Fi. Elle demandera ton accord : choisis « Autoriser » avec sa télécommande.'),
@@ -38,8 +41,9 @@ const _marques = [
   _Marque('Google TV', Color(0xFF4285F4), {MarqueTv.google}, _google),
   _Marque('Xiaomi', Color(0xFFFF6900), {MarqueTv.google, MarqueTv.fire}, _google),
   _Marque('PHILIPS', Color(0xFF0B5ED7), {MarqueTv.google}, _infrarouge),
-  _Marque('SMART', Color(0xFF7C3AED), {MarqueTv.google}, _infrarouge),
-  _Marque('NASCO', Color(0xFFC62828), {MarqueTv.google}, _infrarouge),
+  _Marque('SMART', Color(0xFF7C3AED), {MarqueTv.google, MarqueTv.whale}, _smart),
+  _Marque('Whale TV', Color(0xFF0284C7), {MarqueTv.whale}, _whale),
+  _Marque('NASCO', Color(0xFFC62828), {MarqueTv.google, MarqueTv.whale}, _smart),
 ];
 
 class MarquesScreen extends StatelessWidget {

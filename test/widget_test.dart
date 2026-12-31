@@ -17,6 +17,7 @@ import 'package:fremote/protocol/identity.dart';
 import 'package:fremote/protocol/pairing.dart';
 import 'package:fremote/protocol/proto.dart';
 import 'package:fremote/protocol/remote.dart';
+import 'package:fremote/protocol/whale_tv.dart';
 import 'package:fremote/protocol/keycodes.dart';
 import 'package:fremote/services/hors_wifi.dart';
 import 'package:fremote/services/nos_applis.dart';
@@ -562,6 +563,66 @@ void main() {
     expect(d.add(t.sublist(3, 9)), isEmpty);
     expect(d.add(t.sublist(9)).map((m) => m['type']), [11, 20]);
     expect(() => DecodeurAncien().add([255, 0, 0, 0]), throwsFormatException);
+  });
+
+  test('Whale OS : trouvée malgré le double, puis touches, texte, volume et vidéo', () async {
+    final tv = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final recus = <String>[];
+    var volume = 20;
+    tv.listen((r) async {
+      final corps = await utf8.decoder.bind(r).join();
+      if (r.method == 'GET') {
+        r.response.write('<root xmlns="urn:schemas-upnp-org:device-1-0"><device><friendlyName>Salon &amp; TV</friendlyName>'
+            '<manufacturer>Zeasn</manufacturer><serviceList>'
+            '<service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><controlURL>/son</controlURL></service>'
+            '<service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>av</controlURL></service>'
+            '</serviceList></device></root>');
+      } else {
+        final action = r.headers.value('soapaction')!.split('#').last.replaceAll('"', '');
+        if (action == 'GetVolume') r.response.write('<a><CurrentVolume>$volume</CurrentVolume></a>');
+        if (action == 'SetVolume') volume = int.parse(RegExp('<DesiredVolume>([0-9]+)<').firstMatch(corps)!.group(1)!);
+        final code = RegExp('keyCode=&quot;(.*?)&quot;').firstMatch(corps)?.group(1);
+        recus.add('${r.uri.path} $action${code == null ? '' : ' $code'}');
+      }
+      await r.response.close();
+    });
+    // La TV se présente deux fois : d'abord son double, qui ne fait rien.
+    final annonce = await RawDatagramSocket.bind(InternetAddress.loopbackIPv4, 0);
+    annonce.listen((e) {
+      final d = e == RawSocketEvent.read ? annonce.receive() : null;
+      if (d == null) return;
+      expect(utf8.decode(d.data), startsWith('M-SEARCH * HTTP/1.1'));
+      for (final porte in [1393, tv.port]) {
+        annonce.send(utf8.encode('HTTP/1.1 200 OK\r\nLOCATION: http://127.0.0.1:$porte/d.xml\r\n\r\n'), d.address, d.port);
+      }
+    });
+    final f = await WhaleTv.chercher(['127.0.0.1'], porte: annonce.port, general: false).first;
+    expect((f.nom, f.touches.path, f.son?.path), ('Salon & TV', '/av', '/son'));
+
+    final c = WhaleTv(host: '127.0.0.1', port: 1900, cle: '${f.lieu}');
+    await c.connect();
+    c
+      ..sendKey(TvKey.center)
+      ..sendKey(TvKey.home)
+      ..sendKey(TvKey.volumeUp)
+      ..sendKey(TvKey.volumeUp)
+      ..sendText('été');
+    for (var i = 0; i < 100 && recus.where((x) => x.contains('setString') || x.endsWith('été')).isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    await c.montrer('http://192.168.1.5/a.mp4', 'video/mp4', 'Essai');
+    expect(recus.first, startsWith('/av Seek COMMAND_HEARTBEAT='));
+    expect(recus.where((x) => x.contains('TR_KEY')), ['/av Seek TR_KEY_OK', '/av Seek TR_KEY_SMARTTV']);
+    expect(volume, 24);
+    expect(recus, containsAllInOrder(['/av Seek été', '/av SetAVTransportURI', '/av Play']));
+    await c.close();
+    annonce.close();
+    await tv.close(force: true);
+  });
+
+  test('Whale OS : une fiche ne peut pas viser un autre appareil', () {
+    const xml = '<service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>http://10.0.0.9/av</controlURL></service>';
+    expect(FicheWhale.lire(xml, Uri.parse('http://10.0.0.2:2026/d.xml')), isNull);
   });
 
   test('TV injoignable : Fremote distingue ADB ouvert et service manquant', () async {

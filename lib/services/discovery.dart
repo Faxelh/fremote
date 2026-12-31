@@ -10,6 +10,7 @@ import 'package:bonsoir/bonsoir.dart';
 import 'package:flutter/foundation.dart';
 
 import '../protocol/autres_tv.dart';
+import '../protocol/whale_tv.dart';
 import 'reseau.dart';
 
 class DiscoveredTv {
@@ -59,7 +60,10 @@ class TvDiscovery {
     if (host.isEmpty) return;
     final list = [...found.value];
     final i = list.indexWhere((t) => t.host == host);
-    if (i >= 0) {
+    if (i >= 0 && marque == MarqueTv.whale && list[i].marque != marque) {
+      // La fiche de la TV est plus sûre qu'une porte ouverte.
+      list[i] = DiscoveredTv(name: name, host: host, how: how, marque: marque, port: port);
+    } else if (i >= 0) {
       // La télécommande annonce sa vraie porte ; le Chromecast, non.
       if (port != 6466 && marque == MarqueTv.google && list[i].marque == marque && list[i].port != port) {
         list[i] = DiscoveredTv(name: list[i].name, host: host, how: list[i].how, marque: marque, port: port);
@@ -137,6 +141,7 @@ class TvDiscovery {
         error.value = 'Téléphone hors Wi‑Fi : connecte-le au même réseau que la TV.';
         return;
       }
+      unawaited(_whale(prefixes));
       var done = 0;
       final total = prefixes.length * 254;
       for (final prefix in prefixes) {
@@ -152,6 +157,15 @@ class TvDiscovery {
     } finally {
       progress.value = null;
     }
+  }
+
+  Future<void> _whale(List<String> prefixes) async {
+    try {
+      await for (final f in WhaleTv.chercher([for (final p in prefixes) for (var n = 1; n < 255; n++) '$p$n'])) {
+        if (_stopScan) return;
+        _add(f.nom, f.lieu.host, MarqueTv.whale.nom, marque: MarqueTv.whale, port: MarqueTv.whale.port);
+      }
+    } catch (_) {}
   }
 
   /// Préfixes IPv4 du téléphone, par exemple « 192.168.1. ».
@@ -267,7 +281,11 @@ class TvDiscovery {
   /// Vérifie une adresse saisie à la main et renvoie la TV si elle répond.
   static Future<DiscoveredTv?> check(String ip) async {
     await Reseau.versTv();
-    return _reconnaitre(ip, 2500);
+    final whale = WhaleTv.trouver(ip);
+    final tv = await _reconnaitre(ip, 2500);
+    if (tv != null && tv.marque != MarqueTv.fire && tv.how != 'Chromecast') return tv;
+    final f = await whale;
+    return f == null ? tv : DiscoveredTv(name: f.nom, host: ip, port: MarqueTv.whale.port, how: MarqueTv.whale.nom, marque: MarqueTv.whale);
   }
 
   Future<void> stop() async {

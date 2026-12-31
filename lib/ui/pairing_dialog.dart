@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../protocol/autres_tv.dart';
 import '../protocol/pairing.dart';
+import '../protocol/whale_tv.dart';
 import '../services/app_state.dart';
 import '../services/discovery.dart';
 import '../services/models.dart';
@@ -93,8 +94,16 @@ class _PairingDialogState extends State<_PairingDialog> {
   Future<void> _examiner() async {
     if (!mounted) return;
     setState(() => _status = 'Fremote cherche ce qui bloque…');
+    // Une TV Whale OS (Smart, entre autres) n'a pas le service de Google, mais le sien.
+    final whale = WhaleTv.trouver(widget.tv.host);
     final etat = await Reseau.examiner(widget.tv.host);
+    final fiche = await whale;
     if (!mounted) return;
+    if (fiche != null) {
+      await app.changerMarque(widget.tv, MarqueTv.whale);
+      if (mounted) await _autreMarque();
+      return;
+    }
     if (etat == EtatTv.adb) {
       await app.changerMarque(widget.tv, MarqueTv.box);
       if (mounted) await _autreMarque();
@@ -110,7 +119,7 @@ class _PairingDialogState extends State<_PairingDialog> {
       _step = _Step.error;
       _sansService = etat == EtatTv.sansService;
       _error = _sansService
-          ? 'La box est bien là, mais il lui manque le service de télécommande de Google. C\'est courant sur les box Android simples.'
+          ? 'L\'appareil est bien là, mais il lui manque le service de télécommande de Google. C\'est courant sur les box Android simples et les TV qui n\'ont pas Google TV.'
           : ailleurs
               ? trf('Le téléphone est sur {a}x et la TV sur {b} : ce n\'est pas le même réseau. Connecte les deux au même Wi‑Fi.', {'a': prefixes.first, 'b': host})
               : trf('Rien ne répond à {ip}. Allume la TV, coupe le VPN, puis relance la recherche dans Mes TV : son adresse a peut‑être changé.', {'ip': host});
