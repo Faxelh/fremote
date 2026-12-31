@@ -6,7 +6,10 @@ import 'package:flutter/services.dart';
 import '../protocol/autres_tv.dart';
 import '../protocol/pairing.dart';
 import '../services/app_state.dart';
+import '../services/discovery.dart';
 import '../services/models.dart';
+import '../services/reseau.dart';
+import 'hors_wifi_screen.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
 
@@ -44,6 +47,9 @@ class _PairingDialogState extends State<_PairingDialog> {
   String? _error;
   bool _done = false;
 
+  /// L'appareil est là, mais il lui manque le service de télécommande de Google.
+  bool _sansService = false;
+
   @override
   void initState() {
     super.initState();
@@ -54,10 +60,14 @@ class _PairingDialogState extends State<_PairingDialog> {
     setState(() {
       _step = _Step.preparing;
       _error = null;
+      _sansService = false;
       _status = app.hasIdentity
           ? 'Connexion à la TV…'
           : 'Création de la clé de sécurité (une seule fois, ~10 s)…';
     });
+    // Une box peut avoir reçu le service de Google depuis la dernière fois.
+    if (widget.tv.marque == MarqueTv.box) await app.changerMarque(widget.tv, MarqueTv.google);
+    if (!mounted) return;
     if (!_google) return _autreMarque();
     try {
       if (!app.hasIdentity) {
@@ -68,6 +78,8 @@ class _PairingDialogState extends State<_PairingDialog> {
       _session = await app.beginPairing(widget.tv);
       if (!mounted) return;
       setState(() => _step = _Step.code);
+    } on TvInjoignable {
+      await _examiner();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -75,6 +87,40 @@ class _PairingDialogState extends State<_PairingDialog> {
         _error = e is PairingException ? e.message : 'Erreur : $e';
       });
     }
+  }
+
+  /// L'appairage de Google ne répond pas : qu'y a-t-il vraiment à cette adresse ?
+  Future<void> _examiner() async {
+    if (!mounted) return;
+    setState(() => _status = 'Fremote cherche ce qui bloque…');
+    final etat = await Reseau.examiner(widget.tv.host);
+    if (!mounted) return;
+    if (etat == EtatTv.adb) {
+      await app.changerMarque(widget.tv, MarqueTv.box);
+      if (mounted) await _autreMarque();
+      return;
+    }
+    final prefixes = await TvDiscovery.localPrefixes();
+    if (!mounted) return;
+    final host = widget.tv.host;
+    final ailleurs = RegExp(r'^\d+\.\d+\.\d+\.\d+$').hasMatch(host) &&
+        prefixes.isNotEmpty &&
+        !prefixes.any(host.startsWith);
+    setState(() {
+      _step = _Step.error;
+      _sansService = etat == EtatTv.sansService;
+      _error = _sansService
+          ? 'La box est bien là, mais il lui manque le service de télécommande de Google. C\'est courant sur les box Android simples.'
+          : ailleurs
+              ? trf('Le téléphone est sur {a}x et la TV sur {b} : ce n\'est pas le même réseau. Connecte les deux au même Wi‑Fi.', {'a': prefixes.first, 'b': host})
+              : trf('Rien ne répond à {ip}. Allume la TV, coupe le VPN, puis relance la recherche dans Mes TV : son adresse a peut‑être changé.', {'ip': host});
+    });
+  }
+
+  void _parBluetooth() {
+    final nav = Navigator.of(context);
+    nav.pop(false);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const HorsWifiScreen()));
   }
 
   /// Samsung, LG, Roku, Fire TV : la TV demande l'accord. Vizio : elle affiche un code.
@@ -205,9 +251,30 @@ class _PairingDialogState extends State<_PairingDialog> {
           FilledButton(onPressed: _submit, child: const Text('Valider')),
         ];
       case _Step.error:
-        content = Text(_error ?? 'Erreur inconnue');
+        content = !_sansService
+            ? Text(_error ?? 'Erreur inconnue')
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_error ?? ''),
+                    const SizedBox(height: 14),
+                    const Text('Par le Wi‑Fi', style: TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    const Text('1. Sur la box : Paramètres › À propos, appuie 7 fois sur « Numéro de build ».\n'
+                        '2. Options pour les développeurs : active « Débogage ADB » (ou « Débogage USB » et « Débogage réseau »).\n'
+                        '3. Reviens ici et touche Réessayer.'),
+                    const SizedBox(height: 14),
+                    const Text('Ou en Bluetooth', style: TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    const Text('Fremote se présente à la box comme une télécommande Bluetooth, sans rien activer.'),
+                  ],
+                ),
+              );
         actions = [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Fermer')),
+          if (_sansService) TextButton(onPressed: _parBluetooth, child: const Text('Bluetooth')),
           FilledButton(onPressed: _begin, child: const Text('Réessayer')),
         ];
     }

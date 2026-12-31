@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'reseau.dart';
+
 class AvailableVersion {
   AvailableVersion({
     required this.number,
@@ -50,7 +52,9 @@ class Updater extends ChangeNotifier {
   String get _asset => Platform.isWindows ? '.exe' : (Platform.isIOS ? '.ipa' : '.apk');
 
   /// Vérifie au plus une fois par jour, sauf si [force].
-  Future<AvailableVersion?> check({bool force = false}) async {
+  Future<AvailableVersion?> check({bool force = false}) => Reseau.parInternet(() => _check(force));
+
+  Future<AvailableVersion?> _check(bool force) async {
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now().millisecondsSinceEpoch;
     final last = prefs.getInt('updates.last') ?? 0;
@@ -114,7 +118,9 @@ class Updater extends ChangeNotifier {
 
   /// Android et Windows : télécharge puis lance l'installateur.
   /// Renvoie false si l'autorisation « applis inconnues » doit d'abord être donnée.
-  Future<bool> installer(AvailableVersion v) async {
+  Future<bool> installer(AvailableVersion v) => Reseau.parInternet(() => _installer(v));
+
+  Future<bool> _installer(AvailableVersion v) async {
     final can = Platform.isWindows || (await _channel.invokeMethod<bool>('canInstall') ?? true);
     if (!can) {
       await _channel.invokeMethod<void>('openInstallSettings');

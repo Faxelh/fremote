@@ -19,6 +19,11 @@ class PairingException implements Exception {
   String toString() => message;
 }
 
+/// Rien n'écoute à la porte d'appairage : TV absente, ou sans service de télécommande.
+class TvInjoignable extends PairingException {
+  TvInjoignable(super.message);
+}
+
 // Numéros de champs de PairingMessage (polo.proto)
 const _fProtocolVersion = 1;
 const _fStatus = 2;
@@ -146,7 +151,7 @@ class PairingSession {
         timeout: const Duration(seconds: 8),
       );
     } on SocketException {
-      throw PairingException(
+      throw TvInjoignable(
           'Impossible de joindre la TV ($host). Vérifie qu\'elle est allumée et sur le même Wi‑Fi.');
     }
     _jointe = true;

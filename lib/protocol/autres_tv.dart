@@ -16,7 +16,8 @@ enum MarqueTv {
   lg('LG', 3001),
   roku('Roku', 8060),
   fire('Fire TV', 5555),
-  vizio('Vizio', 7345);
+  vizio('Vizio', 7345),
+  box('Box Android', 5555);
 
   const MarqueTv(this.nom, this.port);
   final String nom;
@@ -131,6 +132,7 @@ abstract class AutreTv extends RemoteConnection {
         MarqueTv.lg => LgTv(host: host, port: port, cle: cle),
         MarqueTv.roku => RokuTv(host: host, port: port),
         MarqueTv.fire => FireTv(host: host, port: port, cleAdb: cleAdb!),
+        MarqueTv.box => BoxAndroid(host: host, port: port, cleAdb: cleAdb!),
         MarqueTv.vizio => VizioTv(host: host, port: port, cle: cle),
         MarqueTv.google => throw ArgumentError('Google TV'),
       };
@@ -761,6 +763,24 @@ class FireTv extends AutreTv {
 
   @override
   void liberer() => _adb.close();
+}
+
+// ---------- Box Android sans service de télécommande ----------
+
+class BoxAndroid extends FireTv {
+  BoxAndroid({required super.host, required super.port, required super.cleAdb});
+
+  @override
+  Map<String, String> get secours => const {
+        'youtube': 'com.google.android.youtube.tv', 'netflix': 'com.netflix.ninja', 'primevideo': 'com.amazon.amazonvideo.livingroom', //
+        'disney': 'com.disney.disneyplus', 'spotify': 'com.spotify.tv.android',
+      };
+
+  @override
+  Future<void> associer(void Function(String) dire, Future<String?> Function() demanderCode) {
+    dire('Regarde la TV : coche « Toujours autoriser », puis OK.');
+    return connect();
+  }
 }
 
 // ---------- Vizio (SmartCast) ----------

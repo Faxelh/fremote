@@ -1,3 +1,9 @@
+Fremote 2.14.0
+- « Impossible de joindre la TV » : Fremote cherche maintenant ce qui bloque et te dit quoi faire
+- Box Android sans le service de télécommande de Google : Fremote les commande par le débogage ADB dès qu'il est activé, ou en Bluetooth
+- Android : quand le Wi‑Fi n'a pas Internet ou qu'un VPN est allumé, Fremote passe quand même par le Wi‑Fi pour parler à la TV
+- Les box plus anciennes sont mieux trouvées dans Mes TV
+
 Fremote 2.13.0
 - Clavier corrigé : taper « YouTube.com » ouvre YouTube. Avant, sans champ de texte ouvert sur la TV, Entrée ouvrait l'app sélectionnée à l'écran (Netflix, par exemple)
 - Une app, un site ou une recherche : Fremote comprend ce que tu tapes, et demande où chercher quand la TV n'attend pas de texte

@@ -21,6 +21,7 @@ import 'package:fremote/protocol/keycodes.dart';
 import 'package:fremote/services/hors_wifi.dart';
 import 'package:fremote/services/nos_applis.dart';
 import 'package:fremote/services/recherche_ir.dart';
+import 'package:fremote/services/reseau.dart';
 import 'package:fremote/services/saisie_mac.dart';
 import 'package:fremote/ui/apps_tab.dart';
 import 'package:fremote/ui/i18n_text.dart';
@@ -562,6 +563,28 @@ void main() {
     expect(d.add(t.sublist(9)).map((m) => m['type']), [11, 20]);
     expect(() => DecodeurAncien().add([255, 0, 0, 0]), throwsFormatException);
   });
+
+  test('TV injoignable : Fremote distingue ADB ouvert et service manquant', () async {
+    final a = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final b = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final ferme = b.port;
+    await b.close();
+    expect(await Reseau.examiner('127.0.0.1', adb: a.port, autres: [ferme]), EtatTv.adb);
+    // Le refus prouve qu'un appareil est là.
+    expect(await Reseau.examiner('127.0.0.1', adb: ferme, autres: [ferme]), EtatTv.sansService);
+    await a.close();
+    final s = PairingSession(host: '127.0.0.1', port: ferme, identity: generateIdentity('Fremote'));
+    await expectLater(s.start(), throwsA(isA<TvInjoignable>()));
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('box Android : commandée par ADB, avec le YouTube des TV', () {
+    final id = generateIdentity('Fremote');
+    final k = rsaPrivateFromPkcs8Pem(id.keyPem);
+    final c = AutreTv.creer(MarqueTv.box, host: '127.0.0.1', port: 5555, cleAdb: AdbKey(n: k.n, e: k.e, d: k.d));
+    expect(c, isA<BoxAndroid>());
+    expect(c.secours['youtube'], 'com.google.android.youtube.tv');
+    expect(MarqueTv.lire('box'), MarqueTv.box);
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('ancienne box : trouvée toute seule, appairée puis commandée', () async {
     final id = generateIdentity('Fremote');

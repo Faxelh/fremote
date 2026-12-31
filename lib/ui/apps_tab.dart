@@ -134,7 +134,7 @@ class _AppsTabState extends State<AppsTab> {
     // Samsung, LG, Roku, Fire TV : la TV donne elle-même la liste de ses apps.
     final conn = app.connection;
     final surTv = conn is AutreTv ? conn.catalogue : const <AppTv>[];
-    final android = marque == MarqueTv.google || marque == MarqueTv.fire;
+    final android = const {MarqueTv.google, MarqueTv.fire, MarqueTv.box}.contains(marque);
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(

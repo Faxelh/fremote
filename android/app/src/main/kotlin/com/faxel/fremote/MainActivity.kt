@@ -21,6 +21,26 @@ class MainActivity : FlutterActivity() {
     /** Les boutons de volume du téléphone pilotent la TV (réglé depuis Fremote). */
     private var volumeKeysToTv = false
 
+    /**
+     * La TV est sur le Wi-Fi. Quand Android préfère un autre réseau (Wi-Fi sans Internet, VPN), les
+     * connexions de Fremote sont ramenées vers le Wi-Fi ; sinon Android garde le choix.
+     */
+    @Suppress("DEPRECATION")
+    private fun parWifi(voulu: Boolean): Boolean = try {
+        val cm = getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        fun local(n: android.net.Network?): Boolean {
+            val c = n?.let { cm.getNetworkCapabilities(it) } ?: return false
+            return !c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) &&
+                (c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
+                    c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))
+        }
+        // null quand il n'y a rien à corriger, ou plus de Wi-Fi : Fremote ne reste jamais sur un réseau disparu.
+        val wifi = if (!voulu || local(cm.activeNetwork)) null else cm.allNetworks.firstOrNull { local(it) }
+        cm.bindProcessToNetwork(wifi) && wifi != null
+    } catch (_: Exception) {
+        false
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         initialAction = actionFrom(intent)
@@ -80,6 +100,7 @@ class MainActivity : FlutterActivity() {
                     result.success(volumeKeysToTv)
                 }
                 "volumeKeysEnabled" -> result.success(volumeKeysToTv)
+                "parWifi" -> result.success(parWifi(call.arguments as? Boolean ?: false))
                 else -> result.notImplemented()
             }
         }

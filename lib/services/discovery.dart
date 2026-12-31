@@ -10,6 +10,7 @@ import 'package:bonsoir/bonsoir.dart';
 import 'package:flutter/foundation.dart';
 
 import '../protocol/autres_tv.dart';
+import 'reseau.dart';
 
 class DiscoveredTv {
   DiscoveredTv({
@@ -30,6 +31,8 @@ class DiscoveredTv {
 
 class TvDiscovery {
   static const remoteService = '_androidtvremote2._tcp';
+  /// Les box plus anciennes s'annoncent sous ce nom.
+  static const ancienService = '_androidtvremote._tcp';
   static const castService = '_googlecast._tcp';
 
   final ValueNotifier<List<DiscoveredTv>> found = ValueNotifier([]);
@@ -57,6 +60,12 @@ class TvDiscovery {
     final list = [...found.value];
     final i = list.indexWhere((t) => t.host == host);
     if (i >= 0) {
+      // La télécommande annonce sa vraie porte ; le Chromecast, non.
+      if (port != 6466 && marque == MarqueTv.google && list[i].marque == marque && list[i].port != port) {
+        list[i] = DiscoveredTv(name: list[i].name, host: host, how: list[i].how, marque: marque, port: port);
+        found.value = list;
+        return;
+      }
       // On garde le nom le plus parlant.
       if (list[i].name.startsWith('Google TV (') && !name.startsWith('Google TV (')) {
         list[i] = DiscoveredTv(name: name, host: host, how: list[i].how, marque: list[i].marque, port: list[i].port);
@@ -73,6 +82,8 @@ class TvDiscovery {
     found.value = [...found.value]..removeWhere((t) => t.name == name);
   }
 
+  static int _porte(String type, BonsoirService s) => type != castService && s.port > 1023 && s.port < 65535 ? s.port : 6466;
+
   Future<void> _listen(String type, String how) async {
     try {
       final d = BonsoirDiscovery(type: type, printLogs: false);
@@ -84,10 +95,10 @@ class TvDiscovery {
             service.resolve(d.serviceResolver);
           case BonsoirDiscoveryServiceResolvedEvent(:final service):
             final host = _pickHost(service);
-            if (host != null) _add(service.name, host, how);
+            if (host != null) _add(service.name, host, how, port: _porte(type, service));
           case BonsoirDiscoveryServiceUpdatedEvent(:final service):
             final host = _pickHost(service);
-            if (host != null) _add(service.name, host, how);
+            if (host != null) _add(service.name, host, how, port: _porte(type, service));
           case BonsoirDiscoveryServiceLostEvent(:final service):
             _remove(service.name);
           default:
@@ -107,7 +118,10 @@ class TvDiscovery {
     await stop();
     found.value = [];
     error.value = null;
+    await Reseau.versTv();
     unawaited(_listen(remoteService, 'télécommande'));
+    // L'iPhone n'écoute que les noms déclarés dans l'app.
+    if (!Platform.isIOS) unawaited(_listen(ancienService, 'télécommande'));
     unawaited(_listen(castService, 'Chromecast'));
     unawaited(scanSubnet());
   }
@@ -251,7 +265,10 @@ class TvDiscovery {
   }
 
   /// Vérifie une adresse saisie à la main et renvoie la TV si elle répond.
-  static Future<DiscoveredTv?> check(String ip) => _reconnaitre(ip, 2500);
+  static Future<DiscoveredTv?> check(String ip) async {
+    await Reseau.versTv();
+    return _reconnaitre(ip, 2500);
+  }
 
   Future<void> stop() async {
     _stopScan = true;

@@ -19,6 +19,7 @@ import '../protocol/remote.dart';
 import 'vibre.dart';
 import 'hors_wifi.dart';
 import 'models.dart';
+import 'reseau.dart';
 
 enum ConnStatus { noTv, idle, connecting, connected, needsPairing, unreachable }
 
@@ -28,7 +29,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   static const _channel = MethodChannel('fremote/actions');
   static const _system = MethodChannel('fremote/system');
-  static const pairingPort = 6467;
 
   late SharedPreferences _prefs;
   List<TvDevice> tvs = [];
@@ -150,6 +150,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return tv;
   }
 
+  /// Une box sans service de télécommande se commande par ADB, et inversement.
+  Future<void> changerMarque(TvDevice tv, MarqueTv marque) async {
+    if (tv.marque == marque) return;
+    tv.marque = marque;
+    tv.port = marque.port;
+    tv.cle = '';
+    tv.paired = false;
+    await _saveTvs();
+    notifyListeners();
+  }
+
   Future<void> removeTv(TvDevice tv) async {
     tvs.remove(tv);
     if (activeId == tv.id) {
@@ -178,15 +189,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<PairingSession> beginPairing(TvDevice tv) async {
     final id = await identity();
+    await Reseau.versTv();
+    // La porte d'appairage suit toujours celle de la télécommande (6466, 6467).
     final session = PairingSession(
-        host: tv.host, port: pairingPort, identity: id, clientName: deviceName);
+        host: tv.host, port: tv.port + 1, identity: id, clientName: deviceName);
     await session.start();
     return session;
   }
 
   Future<AutreTv> _autre(TvDevice tv) async {
     AdbKey? cleAdb;
-    if (tv.marque == MarqueTv.fire) {
+    if (tv.marque == MarqueTv.fire || tv.marque == MarqueTv.box) {
       final k = rsaPrivateFromPkcs8Pem((await identity()).keyPem);
       cleAdb = AdbKey(n: k.n, e: k.e, d: k.d);
     }
@@ -200,6 +213,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       required Future<String?> Function() demanderCode,
       required void Function(AutreTv) ouverte}) async {
     _dropConnection();
+    await Reseau.versTv();
     tv.cle = '';
     final c = await _autre(tv);
     ouverte(c);
@@ -301,6 +315,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
 
     // 1) La TV répond-elle sur le réseau ?
+    await Reseau.versTv();
     try {
       final probe = await Socket.connect(tv.host, tv.port,
           timeout: const Duration(seconds: 4));
