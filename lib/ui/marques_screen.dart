@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../protocol/autres_tv.dart';
 import '../services/app_state.dart';
 import '../services/discovery.dart';
+import 'fiche_tv_screen.dart';
 import 'hors_wifi_screen.dart';
 import 'i18n_text.dart';
 import 'pairing_dialog.dart';
@@ -19,8 +20,9 @@ class _Marque {
 }
 
 const _google = 'Allume la TV et garde‑la sur le même Wi‑Fi que cet appareil. Un code s\'affichera sur l\'écran : tu le recopies ici.';
-const _infrarouge = 'Les modèles sous Google TV ou Android TV se trouvent ici. Les autres se pilotent en infrarouge, avec un téléphone Android qui en a un.';
 
+const _directe = 'Allume la TV et garde‑la sur le même Wi‑Fi. Fremote la trouve seul, sans code. Les modèles sous Google TV ou Fire TV se trouvent aussi ici.';
+const _inconnue = 'Toute TV connectée, même si son système n\'est pas dans la liste : volume, photos, vidéos, YouTube et Netflix. Pour les flèches, ajoute l\'infrarouge ou le Bluetooth.';
 const _whale = 'TV sous Whale OS, allumée et sur le même Wi‑Fi. Fremote la trouve seul, sans code. Ne recopie pas l\'adresse avec des « : » affichée par la TV : si besoin, touche Balayer le Wi‑Fi.';
 const _smart = 'Google TV ou Whale OS : garde la TV allumée sur le même Wi‑Fi, Fremote la trouve seul. Ne recopie pas l\'adresse avec des « : » affichée par la TV : si besoin, touche Balayer le Wi‑Fi. Les autres modèles se pilotent en infrarouge, avec un téléphone Android qui en a un.';
 
@@ -29,9 +31,9 @@ const _marques = [
       'TV de 2016 ou plus récente, allumée et sur le même Wi‑Fi. Elle demandera ton accord : choisis « Autoriser » avec sa télécommande.'),
   _Marque('LG', Color(0xFFA50034), {MarqueTv.lg},
       'TV webOS, allumée et sur le même Wi‑Fi. Elle demandera ton accord : accepte avec sa télécommande.'),
-  _Marque('SONY', Color(0xFF111111), {MarqueTv.google}, _google),
+  _Marque('SONY', Color(0xFF111111), {MarqueTv.google, MarqueTv.universelle}, _google),
   _Marque('TCL', Color(0xFFE2231A), {MarqueTv.google, MarqueTv.roku}, _google),
-  _Marque('Hisense', Color(0xFF00A79D), {MarqueTv.google, MarqueTv.roku, MarqueTv.fire}, _infrarouge),
+  _Marque('Hisense', Color(0xFF00A79D), {MarqueTv.google, MarqueTv.roku, MarqueTv.fire, MarqueTv.universelle}, _directe),
   _Marque('Roku', Color(0xFF662D91), {MarqueTv.roku},
       'Rien à accepter. Si elle refuse : Paramètres › Système › Paramètres système avancés › Contrôle par des applis mobiles.'),
   _Marque('Fire TV', Color(0xFFF08A00), {MarqueTv.fire},
@@ -40,10 +42,16 @@ const _marques = [
   _Marque('Android TV', Color(0xFF3DBB61), {MarqueTv.google}, _google),
   _Marque('Google TV', Color(0xFF4285F4), {MarqueTv.google}, _google),
   _Marque('Xiaomi', Color(0xFFFF6900), {MarqueTv.google, MarqueTv.fire}, _google),
-  _Marque('PHILIPS', Color(0xFF0B5ED7), {MarqueTv.google}, _infrarouge),
-  _Marque('SMART', Color(0xFF7C3AED), {MarqueTv.google, MarqueTv.whale}, _smart),
+  _Marque('PHILIPS', Color(0xFF0B5ED7), {MarqueTv.google, MarqueTv.philips, MarqueTv.universelle}, _directe),
+  _Marque('Panasonic', Color(0xFF0A4A8F), {MarqueTv.google, MarqueTv.panasonic, MarqueTv.fire, MarqueTv.universelle}, _directe),
+  _Marque('TOSHIBA', Color(0xFFB71C1C), {MarqueTv.google, MarqueTv.vestel, MarqueTv.fire, MarqueTv.universelle}, _directe),
+  _Marque('Telefunken', Color(0xFF8D6E00), {MarqueTv.google, MarqueTv.vestel, MarqueTv.universelle}, _directe),
+  _Marque('Kodi', Color(0xFF12799F), {MarqueTv.kodi},
+      'Sur la TV : Paramètres › Services › Contrôle, active « Autoriser le contrôle à distance via HTTP », sans mot de passe.'),
+  _Marque('SMART', Color(0xFF7C3AED), {MarqueTv.google, MarqueTv.whale, MarqueTv.universelle}, _smart),
   _Marque('Whale TV', Color(0xFF0284C7), {MarqueTv.whale}, _whale),
-  _Marque('NASCO', Color(0xFFC62828), {MarqueTv.google, MarqueTv.whale}, _smart),
+  _Marque('NASCO', Color(0xFFC62828), {MarqueTv.google, MarqueTv.whale, MarqueTv.universelle}, _smart),
+  _Marque('Autre TV', Color(0xFF455A64), {MarqueTv.universelle, MarqueTv.whale, MarqueTv.vestel, MarqueTv.philips, MarqueTv.panasonic, MarqueTv.kodi, MarqueTv.google}, _inconnue),
 ];
 
 class MarquesScreen extends StatelessWidget {
@@ -81,6 +89,13 @@ class MarquesScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 18),
+                ListTile(
+                  leading: const Icon(Icons.help_outline),
+                  title: const Text('Ma TV n\'est pas dans la liste'),
+                  subtitle: const Text('Lire sa fiche, pour que Fremote apprenne son système.'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const FicheTvScreen())),
+                ),
                 ListTile(
                   leading: const Icon(Icons.settings_remote),
                   title: const Text('Autre marque, ou TV sans Wi‑Fi'),

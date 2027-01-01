@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fremote/protocol/adb.dart';
+import 'package:fremote/protocol/autres_systemes.dart';
 import 'package:fremote/protocol/autres_tv.dart';
 import 'package:fremote/services/confort.dart';
 import 'package:fremote/services/invite.dart';
@@ -26,6 +27,7 @@ import 'package:fremote/services/recherche_ir.dart';
 import 'package:fremote/services/reseau.dart';
 import 'package:fremote/services/saisie_mac.dart';
 import 'package:fremote/ui/apps_tab.dart';
+import 'package:fremote/ui/fiche_tv_screen.dart';
 import 'package:fremote/ui/i18n_text.dart';
 import 'package:fremote/ui/keyboard_sheet.dart';
 import 'package:fremote/ui/marques_screen.dart';
@@ -671,6 +673,169 @@ void main() {
     await c.close();
     annonce.close();
     await tv.close(force: true);
+  });
+
+  /// Une TV d'essai : [repondre] reçoit chaque demande et son corps ; `null` répond 404.
+  Future<HttpServer> teleHttp(String? Function(HttpRequest, String) repondre) async {
+    final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    s.listen((r) async {
+      final corps = await utf8.decoder.bind(r).join();
+      final rep = repondre(r, corps);
+      if (rep == null) r.response.statusCode = 404;
+      r.response.write(rep ?? '');
+      await r.response.close();
+    });
+    return s;
+  }
+
+  Future<void> attendre(bool Function() pret) async {
+    for (var i = 0; i < 150 && !pret(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
+  test('Philips : reconnue, touches et volume ; celle qui exige un code est écartée', () async {
+    final recus = <String>[];
+    var ferme = false;
+    final s = await teleHttp((r, corps) {
+      if (r.uri.path == '/system') return '{"menulanguage":"French","name":"Salon","api_version":{"Major":6,"Minor":1}}';
+      if (r.uri.path == '/6/audio/volume') return ferme ? null : '{"muted":false,"current":18,"min":0,"max":60}';
+      if (r.uri.path == '/6/input/key') recus.add((jsonDecode(corps) as Map)['key'] as String);
+      return '';
+    });
+    expect((await PhilipsTv.reconnaitre('127.0.0.1', porte: s.port))?.nom, 'Salon');
+    final c = PhilipsTv(host: '127.0.0.1', port: s.port);
+    await c.connect();
+    c
+      ..sendKey(TvKey.up)
+      ..sendKey(TvKey.digit(7))
+      ..sendKey(TvKey.volumeUp);
+    await attendre(() => recus.length == 3);
+    expect(recus, ['CursorUp', 'Digit7', 'VolumeUp']);
+    await attendre(() => c.volume == 18);
+    expect((c.volume, c.volumeMax), (18, 60));
+    await c.close();
+    ferme = true;
+    expect(await PhilipsTv.reconnaitre('127.0.0.1', porte: s.port), isNull);
+    await s.close(force: true);
+  });
+
+  test('Panasonic : touches envoyées ; les modèles à code sont écartés', () async {
+    final recus = <String>[];
+    var chiffre = '';
+    final s = await teleHttp((r, corps) {
+      if (r.uri.path == '/nrc/sdd_0.xml') return '<scpd><name>X_SendKey</name>$chiffre</scpd>';
+      if (r.uri.path == '/nrc/ddd.xml') return '<root><friendlyName>Viera</friendlyName></root>';
+      recus.add(RegExp('<X_KeyEvent>(.*?)</X_KeyEvent>').firstMatch(corps)!.group(1)!);
+      return '';
+    });
+    final c = PanasonicTv(host: '127.0.0.1', port: s.port);
+    await c.connect();
+    c
+      ..sendKey(TvKey.center)
+      ..sendKey(TvKey.digit(0))
+      ..sendKey(TvKey.power);
+    await attendre(() => recus.length == 3);
+    expect(recus, ['NRC_ENTER-ONOFF', 'NRC_D0-ONOFF', 'NRC_POWER-ONOFF']);
+    await c.close();
+    chiffre = '<name>X_GetEncryptSessionId</name>';
+    expect(await PanasonicTv.reconnaitre('127.0.0.1', porte: s.port), isNull);
+    await s.close(force: true);
+  });
+
+  test('Vestel et Kodi : touches, texte, volume et vidéo', () async {
+    final v = <String>[];
+    final s = await teleHttp((r, corps) {
+      v.add('${r.uri.path} ${RegExp("code='([0-9]+)'").firstMatch(corps)?.group(1)}');
+      return '';
+    });
+    final toshiba = VestelTv(host: '127.0.0.1', port: s.port);
+    await toshiba.connect();
+    toshiba
+      ..sendKey(TvKey.volumeUp)
+      ..sendKey(TvKey.digit(4));
+    await attendre(() => v.length == 2);
+    expect(v, ['/apps/SmartCenter 1016', '/apps/SmartCenter 1004']);
+    await toshiba.close();
+    await s.close(force: true);
+
+    final k = <String>[];
+    final kodi = await teleHttp((r, corps) {
+      final j = jsonDecode(corps) as Map;
+      if (j['method'] == 'JSONRPC.Ping') return '{"result":"pong"}';
+      if (j['method'] == 'Application.GetProperties') return '{"result":{"volume":40,"muted":false}}';
+      k.add('${j['method']} ${jsonEncode(j['params'])}');
+      return '{"result":"OK"}';
+    });
+    final c = KodiTv(host: '127.0.0.1', port: kodi.port);
+    await c.connect();
+    c
+      ..sendKey(TvKey.center)
+      ..sendKey(TvKey.volumeDown)
+      ..sendText('été');
+    await attendre(() => k.length == 3);
+    await c.montrer('http://192.168.1.5/a.mp4', 'video/mp4', 'Essai');
+    expect(k, [
+      'Input.Select {}', 'Input.ExecuteAction {"action":"volumedown"}', 'Input.SendText {"text":"été","done":false}', //
+      'Player.Open {"item":{"file":"http://192.168.1.5/a.mp4"}}',
+    ]);
+    expect(c.volume, 40);
+    await c.close();
+    await kodi.close(force: true);
+  });
+
+  test('système inconnu : volume et vidéo par le lecteur commun, flèches laissées aux autres voies', () async {
+    var volume = 30;
+    final actions = <String>[];
+    final s = await teleHttp((r, corps) {
+      if (r.method == 'GET') {
+        return '<root><device><friendlyName>Smart TV Titan</friendlyName><serialNumber>SECRET123</serialNumber><UDN>uuid:42</UDN><serviceList>'
+            '<service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><controlURL>/son</controlURL></service>'
+            '<service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/av</controlURL></service>'
+            '</serviceList></device></root>';
+      }
+      final action = r.headers.value('soapaction')!.split('#').last.replaceAll('"', '');
+      actions.add(action);
+      if (action == 'GetVolume') return '<a><CurrentVolume>$volume</CurrentVolume></a>';
+      if (action == 'SetVolume') volume = int.parse(RegExp('<DesiredVolume>([0-9]+)<').firstMatch(corps)!.group(1)!);
+      return '';
+    });
+    final c = TvUniverselle(host: '127.0.0.1', port: 1900, cle: 'http://127.0.0.1:${s.port}/d.xml');
+    await c.connect();
+    expect((c.limitee, c.fiche!.sure, c.fiche!.tele), (true, false, true));
+    expect((c.connaitTouche(TvKey.up), c.connaitTouche(TvKey.volumeUp), c.connaitTouche(TvKey.pause)), (false, true, false));
+    c
+      ..sendKey(TvKey.up)
+      ..sendKey(TvKey.volumeUp);
+    await c.montrer('http://192.168.1.5/a.mp4', 'video/mp4', 'Essai');
+    await attendre(() => volume == 32);
+    expect(volume, 32);
+    expect(c.connaitTouche(TvKey.pause), isTrue);
+    c.sendKey(TvKey.playPause);
+    await attendre(() => actions.contains('Pause'));
+    expect(actions, containsAllInOrder(['SetAVTransportURI', 'Play', 'Pause']));
+    await c.close();
+
+    // La fiche à envoyer ne dit ni le numéro de série, ni l'identifiant, ni l'adresse.
+    final annonce = await RawDatagramSocket.bind(InternetAddress.loopbackIPv4, 0);
+    annonce.listen((e) {
+      final d = e == RawSocketEvent.read ? annonce.receive() : null;
+      if (d == null) return;
+      annonce.send(utf8.encode('HTTP/1.1 200 OK\r\nSERVER: TitanOS/1.0 127.0.0.1\r\nLOCATION: http://127.0.0.1:${s.port}/d.xml\r\n\r\n'), d.address, d.port);
+    });
+    final fiche = await FicheInconnue.rediger('127.0.0.1', portes: [s.port], ssdp: annonce.port);
+    expect(fiche, allOf(contains('TitanOS'), contains('Smart TV Titan'), contains('${s.port}'), contains('AVTransport')));
+    expect(fiche, allOf(isNot(contains('SECRET')), isNot(contains('uuid')), isNot(contains('127.0.0.1'))));
+    annonce.close();
+    await s.close(force: true);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('écran « Ma TV n\'est pas dans la liste »', (t) async {
+    await t.pumpWidget(MaterialApp(home: LocaleScope(child: const FicheTvScreen(hote: 'abc'))));
+    await t.tap(find.text('Lire la fiche de la TV'));
+    await t.pump();
+    expect(find.text('Tape l\'adresse IP de la TV, par exemple 192.168.1.25.'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   test('Whale OS : une fiche ne peut pas viser un autre appareil', () {

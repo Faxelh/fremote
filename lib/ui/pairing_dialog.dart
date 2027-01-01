@@ -10,6 +10,7 @@ import '../services/app_state.dart';
 import '../services/discovery.dart';
 import '../services/models.dart';
 import '../services/reseau.dart';
+import 'fiche_tv_screen.dart';
 import 'hors_wifi_screen.dart';
 import 'i18n_text.dart';
 import '../services/i18n.dart';
@@ -109,6 +110,16 @@ class _PairingDialogState extends State<_PairingDialog> {
       if (mounted) await _autreMarque();
       return;
     }
+    if (etat == EtatTv.sansService) {
+      // Système inconnu : reste ce que toutes les TV connectées comprennent.
+      final lecteur = await WhaleTv.lecteurDe(widget.tv.host);
+      if (!mounted) return;
+      if (lecteur != null && lecteur.tele) {
+        await app.changerMarque(widget.tv, MarqueTv.universelle);
+        if (mounted) await _autreMarque();
+        return;
+      }
+    }
     final prefixes = await TvDiscovery.localPrefixes();
     if (!mounted) return;
     final host = widget.tv.host;
@@ -124,6 +135,12 @@ class _PairingDialogState extends State<_PairingDialog> {
               ? trf('Le téléphone est sur {a}x et la TV sur {b} : ce n\'est pas le même réseau. Connecte les deux au même Wi‑Fi.', {'a': prefixes.first, 'b': host})
               : trf('Rien ne répond à {ip}. Allume la TV, coupe le VPN, puis relance la recherche dans Mes TV : son adresse a peut‑être changé.', {'ip': host});
     });
+  }
+
+  void _ficheTv() {
+    final nav = Navigator.of(context);
+    nav.pop(false);
+    nav.push(MaterialPageRoute<void>(builder: (_) => FicheTvScreen(hote: widget.tv.host)));
   }
 
   void _parBluetooth() {
@@ -284,6 +301,7 @@ class _PairingDialogState extends State<_PairingDialog> {
         actions = [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Fermer')),
           if (_sansService) TextButton(onPressed: _parBluetooth, child: const Text('Bluetooth')),
+          if (_sansService) TextButton(onPressed: _ficheTv, child: const Text('Fiche de la TV')),
           FilledButton(onPressed: _begin, child: const Text('Réessayer')),
         ];
     }

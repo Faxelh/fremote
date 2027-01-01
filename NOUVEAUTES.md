@@ -1,3 +1,9 @@
+Fremote 2.17.0
+- Nouvelles TV pilotées en Wi‑Fi, sans code : Philips sans Android, Panasonic Viera, Toshiba, Telefunken et les autres marques fabriquées par Vestel, et les box sous Kodi
+- TV au système inconnu : volume, photos, vidéos, YouTube et Netflix marchent quand même si la TV le permet. Les flèches passent par l'infrarouge ou le Bluetooth
+- « Ma TV n'est pas dans la liste » : Fremote lit la fiche de la TV, sans numéro de série ni adresse, à copier et à envoyer pour ajouter son système
+- Correction : une vieille box ou une TV mal reconnue est remplacée par la bonne dès que la TV dit son vrai système
+
 Fremote 2.16.0
 - Mises à jour refaites, comme dans Cinevo et Music : une carte complète avec ce qui change pour toi, rangé en Nouveautés, Correctifs et Plus rapide, la date et la taille
 - « Plus tard » laisse une petite pastille en haut de l'écran au démarrage, et « Ignorer cette version » n'en parle plus

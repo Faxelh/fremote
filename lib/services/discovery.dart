@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:bonsoir/bonsoir.dart';
 import 'package:flutter/foundation.dart';
 
+import '../protocol/autres_systemes.dart';
 import '../protocol/autres_tv.dart';
 import '../protocol/whale_tv.dart';
 import 'reseau.dart';
@@ -60,7 +61,9 @@ class TvDiscovery {
     if (host.isEmpty) return;
     final list = [...found.value];
     final i = list.indexWhere((t) => t.host == host);
-    if (i >= 0 && marque == MarqueTv.whale && list[i].marque != marque) {
+    // « TV connectée » ne sert que faute de mieux.
+    if (i >= 0 && marque == MarqueTv.universelle && list[i].marque != marque) return;
+    if (i >= 0 && list[i].marque != marque && (marque == MarqueTv.whale || list[i].marque == MarqueTv.universelle)) {
       // La fiche de la TV est plus sûre qu'une porte ouverte.
       list[i] = DiscoveredTv(name: name, host: host, how: how, marque: marque, port: port);
     } else if (i >= 0) {
@@ -131,7 +134,7 @@ class TvDiscovery {
   }
 
   /// Balayage du Wi‑Fi : essaie les portes de chaque marque sur toutes les adresses
-  /// du réseau (24 à la fois : l'iPhone limite le nombre de connexions ouvertes).
+  /// du réseau (16 à la fois : l'iPhone limite le nombre de connexions ouvertes).
   Future<void> scanSubnet() async {
     _stopScan = false;
     progress.value = 0;
@@ -146,8 +149,8 @@ class TvDiscovery {
       final total = prefixes.length * 254;
       for (final prefix in prefixes) {
         final hosts = [for (var n = 1; n < 255; n++) '$prefix$n'];
-        for (var i = 0; i < hosts.length && !_stopScan; i += 24) {
-          final batch = hosts.sublist(i, (i + 24).clamp(0, hosts.length).toInt());
+        for (var i = 0; i < hosts.length && !_stopScan; i += 16) {
+          final batch = hosts.sublist(i, (i + 16).clamp(0, hosts.length).toInt());
           await Future.wait(batch.map(_probe));
           done += batch.length;
           progress.value = done / total;
@@ -161,9 +164,10 @@ class TvDiscovery {
 
   Future<void> _whale(List<String> prefixes) async {
     try {
-      await for (final f in WhaleTv.chercher([for (final p in prefixes) for (var n = 1; n < 255; n++) '$p$n'])) {
+      await for (final f in WhaleTv.chercher([for (final p in prefixes) for (var n = 1; n < 255; n++) '$p$n'], toutes: true)) {
         if (_stopScan) return;
-        _add(f.nom, f.lieu.host, MarqueTv.whale.nom, marque: MarqueTv.whale, port: MarqueTv.whale.port);
+        final m = f.sure ? MarqueTv.whale : MarqueTv.universelle;
+        _add(f.nom, f.lieu.host, m.nom, marque: m, port: m.port);
       }
     } catch (_) {}
   }
@@ -200,7 +204,7 @@ class TvDiscovery {
   }
 
   Future<void> _probe(String ip) async {
-    if (found.value.any((t) => t.host == ip)) return;
+    if (found.value.any((t) => t.host == ip && t.marque != MarqueTv.universelle)) return;
     _running++;
     try {
       final tv = await _reconnaitre(ip, 650);
@@ -231,7 +235,7 @@ class TvDiscovery {
 
   /// Quelle TV répond à cette adresse ? Chaque marque ouvre ses propres portes.
   static Future<DiscoveredTv?> _reconnaitre(String ip, int ms) async {
-    const portes = [6466, 8002, 8001, 3001, 3000, 8060, 7345, 5555, 8009];
+    const portes = [6466, 8002, 8001, 3001, 3000, 8060, 7345, 5555, 8009, 1925, 55000, 56789, 8080];
     final reponses = await Future.wait(portes.map((p) => _open(ip, p, ms)));
     final ouvertes = {for (var i = 0; i < portes.length; i++) if (reponses[i]) portes[i]};
     if (ouvertes.isEmpty) return null;
@@ -259,6 +263,16 @@ class TvDiscovery {
     if (ouvertes.contains(3001)) return tv(MarqueTv.lg, 3001, null);
     if (ouvertes.contains(3000) && (await _page('http://$ip:3000/'))?.trim() == 'Hello world') return tv(MarqueTv.lg, 3000, null);
     if (ouvertes.contains(7345)) return tv(MarqueTv.vizio, 7345, null);
+    if (ouvertes.contains(1925)) {
+      final p = await PhilipsTv.reconnaitre(ip);
+      if (p != null) return tv(MarqueTv.philips, 1925, p.nom);
+    }
+    if (ouvertes.contains(55000)) {
+      final nom = await PanasonicTv.reconnaitre(ip);
+      if (nom != null) return tv(MarqueTv.panasonic, 55000, nom);
+    }
+    if (ouvertes.contains(56789)) return tv(MarqueTv.vestel, 56789, null);
+    if (ouvertes.contains(8080) && await KodiTv.reconnaitre(ip) != null) return tv(MarqueTv.kodi, 8080, null);
     if (ouvertes.contains(5555)) return tv(MarqueTv.fire, 5555, null);
     if (ouvertes.contains(8009)) {
       return DiscoveredTv(name: await _friendlyName(ip) ?? 'Google TV ($ip)', host: ip, how: 'Chromecast');
@@ -285,6 +299,15 @@ class TvDiscovery {
     final tv = await _reconnaitre(ip, 2500);
     if (tv != null && tv.marque != MarqueTv.fire && tv.how != 'Chromecast') return tv;
     final f = await whale;
+    if (f == null && tv == null) {
+      // Aucun système connu : reste ce que toutes les TV connectées partagent.
+      final essai = TvUniverselle(host: ip, port: MarqueTv.universelle.port);
+      await Future.wait([essai.trouverLecteur(), essai.chercherApps()]);
+      await essai.close();
+      if (essai.fiche == null && essai.apps == null) return null;
+      return DiscoveredTv(name: essai.fiche?.nom ?? 'TV ($ip)', host: ip, port: MarqueTv.universelle.port,
+          how: MarqueTv.universelle.nom, marque: MarqueTv.universelle);
+    }
     return f == null ? tv : DiscoveredTv(name: f.nom, host: ip, port: MarqueTv.whale.port, how: MarqueTv.whale.nom, marque: MarqueTv.whale);
   }
 

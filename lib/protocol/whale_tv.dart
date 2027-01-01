@@ -12,7 +12,7 @@ import 'pairing.dart';
 
 /// Ce que la TV dit d'elle‑même : où envoyer les touches et le volume.
 class FicheWhale {
-  FicheWhale({required this.nom, required this.lieu, required this.touches, this.son, this.sure = true});
+  FicheWhale({required this.nom, required this.lieu, required this.touches, this.son, this.sure = true, this.tele = true});
   final String nom;
   final Uri lieu;
   final Uri touches;
@@ -20,6 +20,9 @@ class FicheWhale {
 
   /// Vrai si la TV se présente comme une Whale ; sinon c'est un lecteur DLNA quelconque.
   final bool sure;
+
+  /// La fiche parle bien d'une télévision, et non d'une enceinte ou d'un ordinateur.
+  final bool tele;
 
   static String _texte(String s) => s
       .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&apos;', '\'')
@@ -60,11 +63,149 @@ class FicheWhale {
       touches: touches,
       son: adresse('RenderingControl'),
       sure: RegExp('zeasn|whale', caseSensitive: false).hasMatch('$serveur $xml'),
+      tele: RegExp(r'\b(smart ?)?tv\b|televi|télévi|bravia|viera|aquos|webos|vidaa|titan ?os|tizen|netcast|saphi|roku', caseSensitive: false).hasMatch(xml),
     );
   }
 }
 
-class WhaleTv extends AutreTv {
+/// Ce que presque toutes les TV connectées partagent, quel que soit leur système : le lecteur DLNA
+/// (photos, vidéos, volume) et le lancement de YouTube et Netflix (DIAL).
+abstract class TvDlna extends AutreTv {
+  TvDlna({required super.host, required super.port, super.cle});
+
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 4)
+    ..idleTimeout = const Duration(seconds: 15);
+  FicheWhale? fiche;
+  Timer? coeur;
+
+  Future<String> soap(Uri u, String service, String action, String corps) async {
+    final type = 'urn:schemas-upnp-org:service:$service:1';
+    final q = await client.postUrl(u);
+    q.headers.set('Content-Type', 'text/xml; charset="utf-8"');
+    q.headers.set('SOAPAction', '"$type#$action"');
+    final octets = utf8.encode('<?xml version="1.0" encoding="utf-8"?>\n'
+        '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+        '<s:Body><u:$action xmlns:u="$type"><InstanceID>0</InstanceID>$corps</u:$action></s:Body></s:Envelope>');
+    q.contentLength = octets.length;
+    q.add(octets);
+    final r = await q.close().timeout(const Duration(seconds: 6));
+    final texte = await r.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true)).join().timeout(const Duration(seconds: 6));
+    if (r.statusCode ~/ 100 != 2 || texte.contains('UPnPError')) throw HttpException('$action : ${r.statusCode}');
+    return texte;
+  }
+
+  /// Une touche refusée ne coupe pas la liaison ; une TV disparue, si.
+  void envoyer(Future<void> Function() travail) => enFile(() async {
+        try {
+          await travail();
+        } on HttpException {
+          // La TV ne connaît pas cet ordre.
+        }
+      });
+
+  Future<String> lireSonTv(String action, String balise) async =>
+      FicheWhale._balise(await soap(fiche!.son!, 'RenderingControl', action, '<Channel>Master</Channel>'), balise) ?? '';
+
+  Future<void> lireSon() async {
+    if (fiche?.son == null) return;
+    volume = int.tryParse(await lireSonTv('GetVolume', 'CurrentVolume')) ?? 0;
+    volumeMax = 100;
+    onChanged?.call();
+  }
+
+  Future<void> changerSon(int pas) async {
+    final avant = int.tryParse(await lireSonTv('GetVolume', 'CurrentVolume'));
+    if (avant == null) return sonParTouche(pas);
+    final apres = (avant + pas).clamp(0, 100).toInt();
+    await soap(fiche!.son!, 'RenderingControl', 'SetVolume', '<Channel>Master</Channel><DesiredVolume>$apres</DesiredVolume>');
+    volume = apres;
+    volumeMax = 100;
+    onChanged?.call();
+  }
+
+  Future<void> couperSon() async {
+    final coupe = const {'1', 'true'}.contains((await lireSonTv('GetMute', 'CurrentMute')).toLowerCase());
+    await soap(fiche!.son!, 'RenderingControl', 'SetMute', '<Channel>Master</Channel><DesiredMute>${coupe ? 0 : 1}</DesiredMute>');
+    muted = !coupe;
+    onChanged?.call();
+  }
+
+  // ---------- Apps : DIAL, le lancement commun à YouTube et Netflix ----------
+
+  /// Où demander l'ouverture d'une app, si la TV le permet.
+  Uri? apps;
+
+  @override
+  Map<String, String> get secours => const {'youtube': 'YouTube', 'netflix': 'Netflix'};
+
+  Future<Uri?> chercherApps() async {
+    if (apps != null) return apps;
+    await for (final (lieu, _) in WhaleTv.annonces([host], type: WhaleTv.dial, attente: const Duration(seconds: 3))) {
+      if (lieu.host != host) continue;
+      final u = Uri.tryParse((await WhaleTv.page(lieu))?.$2.value('application-url') ?? '');
+      if (u != null && u.host == host) return apps = u;
+    }
+    return null;
+  }
+
+  /// La fiche du lecteur DLNA, pour les photos, les vidéos et le volume. Sans elle, les touches marchent quand même.
+  Future<void> trouverLecteur() async {
+    fiche = await WhaleTv.lecteurDe(host, ancien: cle);
+    final f = fiche;
+    if (f != null) cle = '${f.lieu}';
+  }
+
+  @override
+  void ouvrir(String id, {String? lien}) => envoyer(() async {
+        final base = await chercherApps();
+        if (base == null) return;
+        final video = lien == null || id != 'YouTube' ? null : Uri.tryParse(lien)?.queryParameters['v'];
+        final q = await client.postUrl(Uri.parse('$base${'$base'.endsWith('/') ? '' : '/'}$id'));
+        final corps = utf8.encode(video == null ? '' : 'v=${Uri.encodeQueryComponent(video)}');
+        q.headers.set('Content-Type', 'text/plain; charset="utf-8"');
+        q.contentLength = corps.length;
+        q.add(corps);
+        await (await q.close().timeout(const Duration(seconds: 6))).drain<void>();
+      });
+
+  @override
+  void sendText(String text) {}
+
+  // ---------- Photos et vidéos ----------
+
+  @override
+  Future<void> montrer(String adresse, String type, String titre) async {
+    final f = fiche;
+    if (f == null) throw PairingException('TV non connectée');
+    try {
+      await soap(f.touches, 'AVTransport', 'SetAVTransportURI', '<CurrentURI>${WhaleTv.echapper(adresse)}</CurrentURI>'
+          '<CurrentURIMetaData>${WhaleTv.echapper(SamsungTv.fiche(adresse, type, titre))}</CurrentURIMetaData>');
+      await soap(f.touches, 'AVTransport', 'Play', '<Speed>1</Speed>');
+    } on HttpException {
+      throw PairingException('La TV a refusé ce fichier : format non pris en charge.');
+    }
+  }
+
+  @override
+  void lecteur(String ordre) => envoyer(() async {
+        final f = fiche;
+        if (f == null) return;
+        await soap(f.touches, 'AVTransport', switch (ordre) { 'lire' => 'Play', 'pause' => 'Pause', _ => 'Stop' },
+            ordre == 'lire' ? '<Speed>1</Speed>' : '');
+      });
+
+  @override
+  void liberer() {
+    coeur?.cancel();
+    client.close(force: true);
+  }
+
+  /// Le volume, quand la TV ne dit pas le sien.
+  Future<void> sonParTouche(int pas) async {}
+}
+
+class WhaleTv extends TvDlna {
   WhaleTv({required super.host, required super.port, super.cle});
 
   /// La TV annonce aussi un double sur cette porte : il répond oui à tout, et ne fait rien.
@@ -78,20 +219,12 @@ class WhaleTv extends AutreTv {
     TvKey.green: 'GREEN', TvKey.yellow: 'YELLOW', TvKey.blue: 'BLUE', //
   };
 
-  final _client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 4)
-    ..idleTimeout = const Duration(seconds: 15);
-  FicheWhale? _fiche;
-  Timer? _coeur;
   String _moi = '0.0.0.0';
-
-  @override
-  Map<String, String> get secours => const {'youtube': 'YouTube', 'netflix': 'Netflix'};
 
   // ---------- Recherche ----------
 
   static const _tous = 'urn:schemas-upnp-org:device:MediaRenderer:1';
-  static const _dial = 'urn:dial-multiscreen-org:service:dial:1';
+  static const dial = 'urn:dial-multiscreen-org:service:dial:1';
 
   /// Demande à chaque adresse de [cibles] où se trouve sa fiche. La demande part aussi droit vers
   /// chaque appareil : l'iPhone et certains routeurs bloquent l'appel général.
@@ -148,7 +281,7 @@ class WhaleTv extends AutreTv {
     return sortie.stream;
   }
 
-  static Future<(String, HttpHeaders)?> _page(Uri u) async {
+  static Future<(String, HttpHeaders)?> page(Uri u) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
     try {
       final r = await (await client.getUrl(u)).close().timeout(const Duration(seconds: 3));
@@ -166,19 +299,21 @@ class WhaleTv extends AutreTv {
     }
   }
 
-  static Future<FicheWhale?> _lireFiche(Uri lieu, [String serveur = '']) async {
+  static Future<FicheWhale?> lireFiche(Uri lieu, [String serveur = '']) async {
     if (lieu.port == leurre) return null;
-    final p = await _page(lieu);
+    final p = await page(lieu);
     return p == null ? null : FicheWhale.lire(p.$1, lieu, serveur: '$serveur ${p.$2.value('server') ?? ''}');
   }
 
-  /// Les TV Whale parmi [cibles], une par appareil, au fur et à mesure.
-  static Stream<FicheWhale> chercher(Iterable<String> cibles, {int porte = 1900, bool general = true}) async* {
-    final hotes = <String>{};
+  /// Les TV Whale parmi [cibles], une par appareil, au fur et à mesure. [toutes] : aussi les lecteurs
+  /// DLNA qui disent être une TV, sans dire leur système.
+  static Stream<FicheWhale> chercher(Iterable<String> cibles, {int porte = 1900, bool general = true, bool toutes = false}) async* {
+    final hotes = <String>{}, autres = <String>{};
     await for (final (lieu, serveur) in annonces(cibles, porte: porte, general: general, attente: const Duration(seconds: 6))) {
       if (hotes.contains(lieu.host)) continue;
-      final f = await _lireFiche(lieu, serveur);
-      if (f != null && f.sure && hotes.add(lieu.host)) yield f;
+      final f = await lireFiche(lieu, serveur);
+      if (f == null) continue;
+      if (f.sure ? hotes.add(lieu.host) : toutes && f.tele && autres.add(lieu.host)) yield f;
     }
   }
 
@@ -187,20 +322,35 @@ class WhaleTv extends AutreTv {
   static Future<FicheWhale?> trouver(String hote, {String ancien = '', bool souple = true, int porte = 1900}) async {
     final connu = Uri.tryParse(ancien);
     if (connu != null && connu.host == hote) {
-      final f = await _lireFiche(connu);
+      final f = await lireFiche(connu);
       if (f != null) return f;
     }
     await for (final (lieu, serveur) in annonces([hote], porte: porte)) {
       if (lieu.host != hote) continue;
-      final f = await _lireFiche(lieu, serveur);
+      final f = await lireFiche(lieu, serveur);
       if (f != null && (f.sure || (souple && await _obeit(f)))) return f;
+    }
+    return null;
+  }
+
+  /// Le lecteur DLNA d'une TV quelconque, sans rien supposer de son système.
+  static Future<FicheWhale?> lecteurDe(String hote, {String ancien = '', int porte = 1900}) async {
+    final connu = Uri.tryParse(ancien);
+    if (connu != null && connu.host == hote) {
+      final f = await lireFiche(connu);
+      if (f != null) return f;
+    }
+    await for (final (lieu, serveur) in annonces([hote], porte: porte)) {
+      if (lieu.host != hote) continue;
+      final f = await lireFiche(lieu, serveur);
+      if (f != null) return f;
     }
     return null;
   }
 
   /// Un lecteur DLNA ordinaire refuse les touches ; une Whale les accepte.
   static Future<bool> _obeit(FicheWhale f) async {
-    final essai = WhaleTv(host: f.lieu.host, port: 1900).._fiche = f;
+    final essai = WhaleTv(host: f.lieu.host, port: 1900)..fiche = f;
     try {
       await essai._battre();
       return true;
@@ -225,14 +375,14 @@ class WhaleTv extends AutreTv {
 
   @override
   Future<void> connect() async {
-    final f = _fiche = await trouver(host, ancien: cle);
+    final f = fiche = await trouver(host, ancien: cle);
     if (f == null) throw const SocketException('TV injoignable');
     cle = '${f.lieu}';
     _moi = await _monAdresse();
     await _battre();
     isOn = true;
-    _coeur = Timer.periodic(const Duration(seconds: 10), (_) => enFile(_battre));
-    unawaited(_lireSon().catchError((Object _) {}));
+    coeur = Timer.periodic(const Duration(seconds: 10), (_) => enFile(_battre));
+    unawaited(lireSon().catchError((Object _) {}));
   }
 
   Future<String> _monAdresse() async {
@@ -250,136 +400,35 @@ class WhaleTv extends AutreTv {
   Future<void> _battre() => _action('setHeartbeat', 'COMMAND_HEARTBEAT=$_moi');
 
   static String demande(String action, String code) => '<?xml version="1.0" encoding="utf-8"?>'
-      '<root><action name="$action" eventAction="TR_PRESS" keyCode="${_echapper(code)}" /></root>';
+      '<root><action name="$action" eventAction="TR_PRESS" keyCode="${echapper(code)}" /></root>';
 
-  static String _echapper(String s) => s
+  static String echapper(String s) => s
       .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;').replaceAll('\'', '&apos;');
 
-  Future<void> _action(String action, String code) => _soap(_fiche!.touches, 'AVTransport', 'Seek',
-      '<Unit>REL_TIME</Unit><Target>${_echapper(demande(action, code))}</Target>');
-
-  Future<String> _soap(Uri u, String service, String action, String corps) async {
-    final type = 'urn:schemas-upnp-org:service:$service:1';
-    final q = await _client.postUrl(u);
-    q.headers.set('Content-Type', 'text/xml; charset="utf-8"');
-    q.headers.set('SOAPAction', '"$type#$action"');
-    final octets = utf8.encode('<?xml version="1.0" encoding="utf-8"?>\n'
-        '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
-        '<s:Body><u:$action xmlns:u="$type"><InstanceID>0</InstanceID>$corps</u:$action></s:Body></s:Envelope>');
-    q.contentLength = octets.length;
-    q.add(octets);
-    final r = await q.close().timeout(const Duration(seconds: 6));
-    final texte = await r.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true)).join().timeout(const Duration(seconds: 6));
-    if (r.statusCode ~/ 100 != 2 || texte.contains('UPnPError')) throw HttpException('$action : ${r.statusCode}');
-    return texte;
-  }
+  Future<void> _action(String action, String code) => soap(fiche!.touches, 'AVTransport', 'Seek',
+      '<Unit>REL_TIME</Unit><Target>${echapper(demande(action, code))}</Target>');
 
   // ---------- Commandes ----------
-
-  /// Une touche refusée ne coupe pas la liaison ; une TV disparue, si.
-  void _ordre(Future<void> Function() travail) => enFile(() async {
-        try {
-          await travail();
-        } on HttpException {
-          // La TV ne connaît pas cet ordre.
-        }
-      });
 
   @override
   void sendKey(int keyCode, {int direction = KeyDirection.short}) {
     if (direction == KeyDirection.endLong) return;
-    final son = _fiche?.son;
+    final son = fiche?.son;
     if (son != null) {
-      if (keyCode == TvKey.volumeUp) return _ordre(() => _changerSon(2));
-      if (keyCode == TvKey.volumeDown) return _ordre(() => _changerSon(-2));
-      if (keyCode == TvKey.mute) return _ordre(_muet);
+      if (keyCode == TvKey.volumeUp) return envoyer(() => changerSon(2));
+      if (keyCode == TvKey.volumeDown) return envoyer(() => changerSon(-2));
+      if (keyCode == TvKey.mute) return envoyer(couperSon);
     }
     final nom = keyCode >= TvKey.num0 && keyCode <= TvKey.num0 + 9 ? '${keyCode - TvKey.num0}' : touches[keyCode];
-    if (nom != null) _ordre(() => _action('setKey', 'TR_KEY_$nom'));
+    if (nom != null) envoyer(() => _action('setKey', 'TR_KEY_$nom'));
   }
 
-  Future<String> _lire(String action, String balise) async =>
-      FicheWhale._balise(await _soap(_fiche!.son!, 'RenderingControl', action, '<Channel>Master</Channel>'), balise) ?? '';
-
-  Future<void> _lireSon() async {
-    if (_fiche?.son == null) return;
-    volume = int.tryParse(await _lire('GetVolume', 'CurrentVolume')) ?? 0;
-    volumeMax = 100;
-    onChanged?.call();
-  }
-
-  Future<void> _changerSon(int pas) async {
-    final avant = int.tryParse(await _lire('GetVolume', 'CurrentVolume'));
-    if (avant == null) return _action('setKey', pas > 0 ? 'TR_KEY_VOL_UP' : 'TR_KEY_VOL_DOWN');
-    final apres = (avant + pas).clamp(0, 100).toInt();
-    await _soap(_fiche!.son!, 'RenderingControl', 'SetVolume', '<Channel>Master</Channel><DesiredVolume>$apres</DesiredVolume>');
-    volume = apres;
-    volumeMax = 100;
-    onChanged?.call();
-  }
-
-  Future<void> _muet() async {
-    final coupe = const {'1', 'true'}.contains((await _lire('GetMute', 'CurrentMute')).toLowerCase());
-    await _soap(_fiche!.son!, 'RenderingControl', 'SetMute', '<Channel>Master</Channel><DesiredMute>${coupe ? 0 : 1}</DesiredMute>');
-    muted = !coupe;
-    onChanged?.call();
-  }
+  @override
+  Future<void> sonParTouche(int pas) => _action('setKey', pas > 0 ? 'TR_KEY_VOL_UP' : 'TR_KEY_VOL_DOWN');
 
   @override
   void sendText(String text) {
-    if (text.isNotEmpty) _ordre(() => _action('setString', text));
-  }
-
-  // ---------- Apps : DIAL, le lancement commun à YouTube et Netflix ----------
-
-  Uri? _apps;
-
-  @override
-  void ouvrir(String id, {String? lien}) => _ordre(() async {
-        var base = _apps;
-        if (base == null) {
-          await for (final (lieu, _) in annonces([host], type: _dial, attente: const Duration(seconds: 3))) {
-            if (lieu.host != host) continue;
-            final u = Uri.tryParse((await _page(lieu))?.$2.value('application-url') ?? '');
-            if (u != null && u.host == host) {
-              base = _apps = u;
-              break;
-            }
-          }
-        }
-        if (base == null) return;
-        final video = lien == null || id != 'YouTube' ? null : Uri.tryParse(lien)?.queryParameters['v'];
-        final q = await _client.postUrl(Uri.parse('$base${'$base'.endsWith('/') ? '' : '/'}$id'));
-        final corps = utf8.encode(video == null ? '' : 'v=${Uri.encodeQueryComponent(video)}');
-        q.headers.set('Content-Type', 'text/plain; charset="utf-8"');
-        q.contentLength = corps.length;
-        q.add(corps);
-        await (await q.close().timeout(const Duration(seconds: 6))).drain<void>();
-      });
-
-  // ---------- Photos et vidéos ----------
-
-  @override
-  Future<void> montrer(String adresse, String type, String titre) async {
-    final f = _fiche;
-    if (f == null) throw PairingException('TV non connectée');
-    try {
-      await _soap(f.touches, 'AVTransport', 'SetAVTransportURI', '<CurrentURI>${_echapper(adresse)}</CurrentURI>'
-          '<CurrentURIMetaData>${_echapper(SamsungTv.fiche(adresse, type, titre))}</CurrentURIMetaData>');
-      await _soap(f.touches, 'AVTransport', 'Play', '<Speed>1</Speed>');
-    } on HttpException {
-      throw PairingException('La TV a refusé ce fichier : format non pris en charge.');
-    }
-  }
-
-  @override
-  void lecteur(String ordre) => _ordre(() => _soap(_fiche!.touches, 'AVTransport',
-      switch (ordre) { 'lire' => 'Play', 'pause' => 'Pause', _ => 'Stop' }, ordre == 'lire' ? '<Speed>1</Speed>' : ''));
-
-  @override
-  void liberer() {
-    _coeur?.cancel();
-    _client.close(force: true);
+    if (text.isNotEmpty) envoyer(() => _action('setString', text));
   }
 }

@@ -248,7 +248,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                         ),
                         title: Text('Recherche des TV…'),
                         subtitle: Text(
-                            'Google TV, Android TV, Samsung, LG, Roku, Fire TV, Vizio et Whale OS. Le téléphone et la TV doivent être sur le même Wi‑Fi.'),
+                            'Google TV, Android TV, Samsung, LG, Roku, Fire TV, Vizio, Whale OS, Philips, Panasonic, Toshiba, Kodi et les autres TV connectées. Le téléphone et la TV doivent être sur le même Wi‑Fi.'),
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),

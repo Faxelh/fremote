@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../protocol/autres_tv.dart';
 import '../services/vibre.dart';
 import '../services/app_state.dart';
 import 'i18n_text.dart';
@@ -153,7 +154,13 @@ class StatusBanner extends StatelessWidget {
     Color color = scheme.surfaceContainerHighest;
     switch (app.status) {
       case ConnStatus.connected:
-        return const SizedBox.shrink();
+        final c = app.connection;
+        if (c is! AutreTv || !c.limitee || HorsWifi.instance.pret) return const SizedBox.shrink();
+        text = 'Cette TV accepte le volume, les photos et les vidéos, pas les flèches. Ajoute l\'infrarouge ou le Bluetooth pour le reste.';
+        action = FilledButton.tonal(
+          onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const HorsWifiScreen())),
+          child: const Text('Ajouter'),
+        );
       case ConnStatus.connecting:
         text = 'Connexion à ${app.active?.name ?? 'la TV'}…';
         action = const SizedBox(

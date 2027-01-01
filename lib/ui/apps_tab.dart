@@ -187,6 +187,19 @@ class _AppsTabState extends State<AppsTab> {
                 style: TextStyle(fontSize: 13)),
           ),
         ),
+        if (marque == MarqueTv.kodi) const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Text('Kodi n\'ouvre pas les apps de la TV. Passe par son accueil avec la télécommande.', style: TextStyle(fontSize: 13)),
+          ),
+        ),
+        if (const {MarqueTv.philips, MarqueTv.panasonic, MarqueTv.vestel, MarqueTv.universelle}.contains(marque)) const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Text('Sur cette TV, seuls YouTube et Netflix peuvent s\'ouvrir d\'ici, si elle le permet. Pour les autres, passe par l\'accueil de la TV.',
+                style: TextStyle(fontSize: 13)),
+          ),
+        ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           sliver: SliverGrid.extent(

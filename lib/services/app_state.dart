@@ -10,6 +10,7 @@ import 'package:quick_actions/quick_actions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../protocol/adb.dart';
+import '../protocol/autres_systemes.dart';
 import '../protocol/autres_tv.dart';
 import '../protocol/der.dart';
 import '../protocol/identity.dart';
@@ -318,7 +319,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // 1) La TV répond-elle sur le réseau ?
     await Reseau.versTv();
     try {
-      if (!await _repond(tv, 4000)) throw const SocketException('TV injoignable');
+      if (!await _repond(tv, tv.marque == MarqueTv.universelle ? 8000 : 4000)) throw const SocketException('TV injoignable');
     } catch (_) {
       status = ConnStatus.unreachable;
       _injoignable = DateTime.now();
@@ -512,6 +513,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         return;
       }
     }
+    // Système inconnu : ce que le Wi‑Fi ne sait pas faire part en infrarouge ou en Bluetooth.
+    final c = _conn;
+    if (c is AutreTv && c.limitee && !c.connaitTouche(code)) {
+      await h.envoyer(code, direction: direction);
+      return;
+    }
     if (!await connect()) {
       if (code == TvKey.power && status == ConnStatus.unreachable) {
         message = 'La TV a coupé son Wi‑Fi en veille. Voir Réglages › Allumer sans Wi‑Fi.';
@@ -531,6 +538,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     try {
       if (tv.marque == MarqueTv.whale) {
         return await WhaleTv.trouver(tv.host, ancien: tv.cle).timeout(Duration(milliseconds: ms)) != null;
+      }
+      if (tv.marque == MarqueTv.universelle) {
+        final c = TvUniverselle(host: tv.host, port: tv.port, cle: tv.cle);
+        await Future.any([c.trouverLecteur().then((_) => c.fiche ?? c.chercherApps()), Future<void>.delayed(Duration(milliseconds: ms))]);
+        await c.close();
+        return c.fiche != null || c.apps != null;
       }
       (await Socket.connect(tv.host, tv.port, timeout: Duration(milliseconds: ms))).destroy();
       return true;

@@ -1,10 +1,12 @@
 // Les TV qui ne sont pas Android : Samsung (Tizen), LG (webOS), Roku, Fire TV et Vizio, pilotées en Wi‑Fi.
+// Philips, Panasonic, Vestel, Kodi et les systèmes inconnus sont dans autres_systemes.dart.
 // Chacune a son langage ; toutes se présentent ici comme une RemoteConnection, avec les mêmes touches (TvKey).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'adb.dart';
+import 'autres_systemes.dart';
 import 'identity.dart';
 import 'keycodes.dart';
 import 'pairing.dart';
@@ -19,7 +21,12 @@ enum MarqueTv {
   fire('Fire TV', 5555),
   vizio('Vizio', 7345),
   box('Box Android', 5555),
-  whale('Whale OS', 1900);
+  whale('Whale OS', 1900),
+  philips('Philips', 1925),
+  panasonic('Panasonic', 55000),
+  vestel('Toshiba / Vestel', 56789),
+  kodi('Kodi', 8080),
+  universelle('TV connectée', 1900);
 
   const MarqueTv(this.nom, this.port);
   final String nom;
@@ -63,6 +70,12 @@ abstract class AutreTv extends RemoteConnection {
   void ouvrir(String id, {String? lien});
   void ouvrirLien(String lien) {}
   Map<String, String> get secours => const {};
+
+  /// La TV n'accepte qu'une partie des touches par le Wi‑Fi.
+  bool get limitee => false;
+
+  /// Seulement utile si [limitee] : cette touche passe‑t‑elle par le Wi‑Fi ?
+  bool connaitTouche(int touche) => true;
 
   @override
   bool get imeReady => true;
@@ -137,6 +150,11 @@ abstract class AutreTv extends RemoteConnection {
         MarqueTv.box => BoxAndroid(host: host, port: port, cleAdb: cleAdb!),
         MarqueTv.whale => WhaleTv(host: host, port: port, cle: cle),
         MarqueTv.vizio => VizioTv(host: host, port: port, cle: cle),
+        MarqueTv.philips => PhilipsTv(host: host, port: port, cle: cle),
+        MarqueTv.panasonic => PanasonicTv(host: host, port: port, cle: cle),
+        MarqueTv.vestel => VestelTv(host: host, port: port, cle: cle),
+        MarqueTv.kodi => KodiTv(host: host, port: port),
+        MarqueTv.universelle => TvUniverselle(host: host, port: port, cle: cle),
         MarqueTv.google => throw ArgumentError('Google TV'),
       };
 }
