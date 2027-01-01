@@ -21,6 +21,7 @@ import 'package:fremote/protocol/whale_tv.dart';
 import 'package:fremote/protocol/keycodes.dart';
 import 'package:fremote/services/hors_wifi.dart';
 import 'package:fremote/services/nos_applis.dart';
+import 'package:fremote/services/nouveautes.dart';
 import 'package:fremote/services/recherche_ir.dart';
 import 'package:fremote/services/reseau.dart';
 import 'package:fremote/services/saisie_mac.dart';
@@ -30,6 +31,8 @@ import 'package:fremote/ui/keyboard_sheet.dart';
 import 'package:fremote/ui/marques_screen.dart';
 import 'package:fremote/ui/remote_tab.dart';
 import 'package:fremote/ui/send_link_screen.dart';
+import 'package:fremote/ui/update_ui.dart';
+import 'package:fremote/services/updater.dart';
 import 'package:pointycastle/export.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -117,6 +120,56 @@ void main() {
     ];
     expect(NosApplis.derniere(v, '.exe'), ('2', 'w'));
     expect(NosApplis.derniere(v, '.apk'), isNull);
+  });
+
+  test('nouveautés : seulement les versions manquantes, bien rangées', () {
+    final toutes = Nouveautes.lire(File('NOUVEAUTES.md').readAsStringSync());
+    expect(toutes.length, greaterThan(10));
+    expect(toutes.every((v) => v.lignes.isNotEmpty), isTrue);
+    expect(Nouveautes.depuis(toutes, '2.14.120').last.version, '2.15.0');
+    expect(Nouveautes.depuis(toutes, toutes.first.version), isEmpty);
+    expect(Nouveautes.genre('Correction : une mise à jour coupée reprend'), Genre.correctif);
+    expect(Nouveautes.genre('La croix est plus fluide'), Genre.rapidite);
+    expect(Nouveautes.genre('Vote en famille'), Genre.nouveaute);
+  });
+
+  test('mise à jour : version gardée entre deux démarrages, empreinte du fichier', () {
+    final v = AvailableVersion(
+        number: 9, version: '2.16.3', url: 'u', notes: 'n', taille: 5, date: DateTime.utc(2027), empreinte: 'ab');
+    final relue = AvailableVersion.deJson(jsonEncode(v.versJson()))!;
+    expect((relue.number, relue.version, relue.taille, relue.date, relue.empreinte),
+        (9, '2.16.3', 5, DateTime.utc(2027), 'ab'));
+    expect(AvailableVersion.deJson('abîmé'), isNull);
+    final f = File('${Directory.systemTemp.createTempSync().path}/a')..writeAsStringSync('abc');
+    expect(Updater.empreinteDe(f.path),
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  });
+
+  testWidgets('carte de mise à jour et historique, petit et grand écran', (t) async {
+    for (final taille in const [Size(320, 568), Size(430, 932), Size(1100, 760)]) {
+      t.view.physicalSize = taille;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(
+          home: LocaleScope(
+              child: UpdatePage(
+                  version: AvailableVersion(
+                      number: 1,
+                      version: '99.1.0',
+                      url: '',
+                      taille: 34000000,
+                      date: DateTime.now(),
+                      notes: 'Fremote 99.1.0\n- Une nouveauté\n- Correction : un souci')))));
+      await t.pump();
+      expect(find.text('Fremote 99.1.0'), findsOneWidget);
+      expect(find.text('Mettre à jour'), findsOneWidget);
+      expect(find.text('Plus tard'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(MaterialApp(home: LocaleScope(child: const UpdateScreen())));
+      await t.pump();
+      expect(find.text('Rechercher une mise à jour'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    }
   });
 
   test('adresse MAC : les « : » se placent seuls', () {

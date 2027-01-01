@@ -1,3 +1,9 @@
+Fremote 2.16.0
+- Mises à jour refaites, comme dans Cinevo et Music : une carte complète avec ce qui change pour toi, rangé en Nouveautés, Correctifs et Plus rapide, la date et la taille
+- « Plus tard » laisse une petite pastille en haut de l'écran au démarrage, et « Ignorer cette version » n'en parle plus
+- Réglages › Mises à jour garde l'historique de toutes les versions, même sans Internet
+- Correction : une mise à jour coupée par le réseau reprend où elle s'est arrêtée, et le fichier est vérifié avant l'installation
+
 Fremote 2.15.0
 - TV sous Whale OS (Smart Technology et d'autres marques) : Fremote les trouve et les pilote en Wi‑Fi, sans code. Touches, volume, texte, source, menu, photos et vidéos ; YouTube et Netflix si la TV l'accepte
 - Une TV Whale OS enregistrée par erreur comme Android TV est reconnue toute seule
